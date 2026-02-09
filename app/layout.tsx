@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google'
 import './globals.css'
 import { Providers } from './providers'
 import { Navigation } from '@/components/navigation'
+import LoadingIndicator from './loading-indicator'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 
@@ -25,6 +26,7 @@ export default function RootLayout({
     <html lang="en" className={inter.variable}>
       <body>
         <Providers>
+          <LoadingIndicator/>
           <Navigation />
           <main className="min-h-screen">{children}</main>
         </Providers>

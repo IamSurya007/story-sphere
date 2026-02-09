@@ -11,17 +11,21 @@ datasource db {
 }
 
 model User {
-  id            String    @id @default(cuid())
+  id            String          @id @default(cuid())
   name          String?
-  email         String    @unique
+  email         String          @unique
   password      String?
   emailVerified DateTime?
   image         String?
   accounts      Account[]
   sessions      Session[]
   stories       Story[]
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  DiaryEntry    DiaryEntry[]
+  Task          Task[]
+  FutureMessage FutureMessage[]
+  Insight       Insight[]
 }
 
 model Account {
@@ -59,17 +63,34 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
+enum Mood {
+  VERY_NEGATIVE
+  NEGATIVE
+  NEUTRAL
+  POSITIVE
+  VERY_POSITIVE
+}
+
 model Story {
-  id          String          @id @default(cuid())
-  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId      String
-  title       String
-  content     String          @db.Text
-  tags        String[]
-  imageUrls   String[]
-  visibility  VisibilityEnum  @default(PRIVATE)
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  id      String @id @default(cuid())
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId  String
+  title   String
+  content String @db.Text
+
+  // Existing manual tags
+  tags String[]
+
+  // New AI-related fields
+  aiTags    String[] @default([]) // AI-suggested tags
+  mood      Mood? // AI-detected mood
+  aiSummary String?  @db.Text // Short AI summary
+
+  imageUrls  String[]
+  visibility VisibilityEnum @default(PRIVATE)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  Task       Task[]
 
   @@index([userId])
   @@index([visibility])
@@ -81,3 +102,101 @@ enum VisibilityEnum {
   PUBLIC
 }
 
+model DiaryEntry {
+  id     String @id @default(cuid())
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  date      DateTime // the "day" of the entry
+  content   String   @db.Text
+  tags      String[] @default([])
+  mood      Mood?
+  aiSummary String?  @db.Text
+  imageUrls String[] @default([])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  Task      Task[]
+
+  @@unique([userId, date]) // 1 diary entry per day per user
+  @@index([userId, date])
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  DONE
+  CANCELLED
+}
+
+model Task {
+  id     String @id @default(cuid())
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  title       String
+  description String?    @db.Text
+  status      TaskStatus @default(PENDING)
+  dueDate     DateTime?
+  completedAt DateTime?
+
+  // Optional linking to diary/story
+  diaryEntryId String?
+  diaryEntry   DiaryEntry? @relation(fields: [diaryEntryId], references: [id])
+
+  storyId String?
+  story   Story?  @relation(fields: [storyId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, dueDate])
+  @@index([status])
+}
+
+enum FutureMessageVisibility {
+  PRIVATE
+  EMAIL_ONLY // sent via email, not in public feed
+}
+
+model FutureMessage {
+  id     String @id @default(cuid())
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  title   String?
+  content String  @db.Text
+
+  sendAt      DateTime // when it should be delivered
+  deliveredAt DateTime?
+  isSent      Boolean   @default(false)
+
+  visibility FutureMessageVisibility @default(PRIVATE)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, sendAt])
+  @@index([isSent, sendAt])
+}
+
+enum InsightType {
+  WEEKLY
+  MONTHLY
+}
+
+model Insight {
+  id     String @id @default(cuid())
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  type        InsightType
+  periodStart DateTime // e.g. week start
+  periodEnd   DateTime // e.g. week end
+
+  data Json // AI summary, mood stats, tag stats, etc.
+
+  createdAt DateTime @default(now())
+
+  @@index([userId, type, periodStart])
+}
