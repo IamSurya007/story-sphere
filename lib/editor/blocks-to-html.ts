@@ -35,7 +35,10 @@ export const blocksToHTML = (blocks: Block[]): string => {
           const caption = block.data.caption
             ? `<figcaption>${escapeHtml(block.data.caption)}</figcaption>`
             : ''
-          return `<figure><img src="${src}" alt="" loading="lazy" />${caption}</figure>`
+          const widthStyle = block.data.widthPercent
+            ? ` style="width:${block.data.widthPercent}%"`
+            : ''
+          return `<figure${widthStyle}><img src="${src}" alt="" loading="lazy" />${caption}</figure>`
         }
         case 'quote': {
           const text = escapeHtml(block.data.text || '')

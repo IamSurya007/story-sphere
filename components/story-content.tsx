@@ -98,7 +98,8 @@ export function StoryContent({ html, className = '' }: StoryContentProps) {
 
         /* Images */
         .story-content figure {
-          margin: 1.5em 0;
+          margin: 1.5em auto;
+          /* width is set inline by the editor (e.g. style="width:50%") */
         }
         .story-content figure img {
           width: 100%;

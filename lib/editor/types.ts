@@ -14,6 +14,8 @@ export interface HeadingBlockData {
 export interface ImageBlockData {
   url: string
   caption?: string
+  /** Width as a percentage of the column (25 | 50 | 75 | 100). Defaults to auto. */
+  widthPercent?: number
 }
 
 export interface QuoteBlockData {

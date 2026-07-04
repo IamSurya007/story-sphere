@@ -1,26 +1,31 @@
 'use client'
 
-import { useState, useRef, useCallback, useEffect } from 'react'
-import type { ChangeEvent, FormEvent, KeyboardEvent } from 'react'
+import {
+  useState,
+  useCallback,
+  useEffect,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react'
 import { useRouter } from 'next/navigation'
 import { useEditorStore } from '@/stores/editor-store'
-import { createStory, updateStory, uploadStoryImage } from '@/app/actions/stories'
+import {
+  createStory,
+  updateStory,
+  uploadStoryImage,
+} from '@/app/actions/stories'
 import { blocksToHTML } from '@/lib/editor/blocks-to-html'
 import { htmlToBlocks } from '@/lib/editor/html-to-blocks'
 import type { Block } from '@/lib/editor/types'
-import Image from 'next/image'
 import type { Story } from '@prisma/client'
-import ImageCropperModal from './image-cropper-modal'
 import StoryEditor from '@/components/editor/editor-container'
 import {
-  Globe,
-  Lock,
-  Tag,
-  X,
-  ImageIcon,
+  Eye,
+  EyeOff,
   Save,
   ArrowLeft,
   Loader2,
+  X,
 } from 'lucide-react'
 
 interface WriteStoryFormProps {
@@ -29,93 +34,74 @@ interface WriteStoryFormProps {
 
 export function WriteStoryForm({ story }: WriteStoryFormProps) {
   const router = useRouter()
-  const fileInputRef = useRef<HTMLInputElement>(null)
+
   const [title, setTitle] = useState(story?.title || '')
   const [tags, setTags] = useState<string[]>(story?.tags || [])
   const [tagInput, setTagInput] = useState('')
   const [visibility, setVisibility] = useState<'PRIVATE' | 'PUBLIC'>(
     story?.visibility || 'PRIVATE'
   )
-  const [imageUrls, setImageUrls] = useState<string[]>(story?.imageUrls || [])
-  const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [cropModalImage, setCropModalImage] = useState<string | null>(null)
-  const [isOpen, setIsOpen] = useState(false)
 
-  const editorBlocks = useEditorStore((state) => state.blocks)
-  const resetEditor = useEditorStore((state) => state.resetEditor)
+  // word count derived from store
+  const editorBlocks = useEditorStore((s) => s.blocks)
+  const resetEditor = useEditorStore((s) => s.resetEditor)
+  const wordCount = editorBlocks.reduce((acc, b) => {
+    if ('text' in b.data && typeof (b.data as { text?: string }).text === 'string') {
+      const words = (b.data as { text: string }).text.trim().split(/\s+/).filter(Boolean)
+      return acc + words.length
+    }
+    if ('items' in b.data) {
+      const words = (b.data as { items: string[] }).items
+        .join(' ')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+      return acc + words.length
+    }
+    return acc
+  }, 0)
 
-  // Parse HTML → blocks on the client only (DOMParser is not available during SSR)
+  // Parse HTML → blocks on client (DOMParser is not available during SSR)
   const [initialBlocks, setInitialBlocks] = useState<Block[] | undefined>(undefined)
   useEffect(() => {
     if (story?.content) {
       setInitialBlocks(htmlToBlocks(story.content) as Block[])
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const closeCropper = useCallback(() => {
-    setIsOpen(false)
-    setCropModalImage(null)
+  // ── Direct upload (no crop) ─────────────────────────────────────────────────
+  const uploadFile = useCallback(async (file: File): Promise<string | null> => {
+    const fd = new FormData()
+    fd.append('file', file)
+    const result = await uploadStoryImage(fd)
+    if (result.error) {
+      setError(result.error)
+      return null
+    }
+    return result.imageUrl ?? null
   }, [])
 
-  const handleAddTag = useCallback(
-    (event: KeyboardEvent<HTMLInputElement>) => {
-      const value = event.currentTarget.value.trim().toLowerCase()
-      if (event.key !== 'Enter' || !value) return
-      event.preventDefault()
-      setTags((prev) => (prev.includes(value) ? prev : [...prev, value]))
-      setTagInput('')
-    },
+  // ── Tags ─────────────────────────────────────────────────────────────────────
+  const handleAddTag = useCallback((e: KeyboardEvent<HTMLInputElement>) => {
+    const value = e.currentTarget.value.trim().toLowerCase()
+    if (e.key !== 'Enter' || !value) return
+    e.preventDefault()
+    setTags((prev) => (prev.includes(value) ? prev : [...prev, value]))
+    setTagInput('')
+  }, [])
+
+  const handleRemoveTag = useCallback(
+    (tag: string) => setTags((prev) => prev.filter((t) => t !== tag)),
     []
   )
 
-  const handleRemoveTag = useCallback((tagToRemove: string) => {
-    setTags((prev) => prev.filter((tag) => tag !== tagToRemove))
-  }, [])
-
-  const handleCroppedImage = useCallback(
-    async (blob: Blob) => {
-      setUploading(true)
-      setError('')
-      closeCropper()
-      try {
-        const formData = new FormData()
-        formData.append('file', blob)
-        const result = await uploadStoryImage(formData)
-        if (result.error) {
-          setError(result.error)
-        } else if (result.imageUrl) {
-          setImageUrls((prev) => [...prev, result.imageUrl])
-        }
-      } catch {
-        setError('Failed to upload image')
-      } finally {
-        setUploading(false)
-        if (fileInputRef.current) fileInputRef.current.value = ''
-      }
-    },
-    [closeCropper]
-  )
-
-  const handleImageUpload = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0]
-      if (!file) return
-      setCropModalImage(URL.createObjectURL(file))
-      setIsOpen(true)
-    },
-    []
-  )
-
-  const handleRemoveImage = useCallback((urlToRemove: string) => {
-    setImageUrls((prev) => prev.filter((url) => url !== urlToRemove))
-  }, [])
-
+  // ── Submit ───────────────────────────────────────────────────────────────────
   const handleSubmit = useCallback(
-    async (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault()
+    async (e: FormEvent<HTMLFormElement>) => {
+      e.preventDefault()
       setError('')
       setSaving(true)
       try {
@@ -125,23 +111,24 @@ export function WriteStoryForm({ story }: WriteStoryFormProps) {
           setSaving(false)
           return
         }
-        const formData = new FormData()
-        formData.append('title', title)
-        formData.append('content', htmlContent)
-        formData.append('tags', JSON.stringify(tags))
-        formData.append('visibility', visibility)
-        formData.append('imageUrls', JSON.stringify(imageUrls))
+        const fd = new FormData()
+        fd.append('title', title)
+        fd.append('content', htmlContent)
+        fd.append('tags', JSON.stringify(tags))
+        fd.append('visibility', visibility)
+        fd.append('imageUrls', JSON.stringify([]))
 
         const result = story
-          ? await updateStory(story.id, formData)
-          : await createStory(formData)
+          ? await updateStory(story.id, fd)
+          : await createStory(fd)
 
         if (result.error) {
           setError(result.error)
         } else {
           resetEditor()
-          const targetId = story?.id ?? ('storyId' in result ? result.storyId : undefined)
-          router.push(targetId ? `/me/stories/${targetId}` : '/me')
+          const targetId =
+            story?.id ?? ('storyId' in result ? result.storyId : undefined)
+          router.push(targetId ? `/story/${targetId}` : '/me')
           router.refresh()
         }
       } catch {
@@ -150,171 +137,120 @@ export function WriteStoryForm({ story }: WriteStoryFormProps) {
         setSaving(false)
       }
     },
-    [editorBlocks, imageUrls, resetEditor, router, story, tags, title, visibility]
+    [editorBlocks, resetEditor, router, story, tags, title, visibility]
   )
 
   return (
-    <>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-0">
-        {/* ── Top action bar ─────────────────────────────────────────── */}
-        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-gray-100 bg-white/90 px-8 py-3 backdrop-blur-sm">
+    <form onSubmit={handleSubmit} className="flex flex-col min-h-screen">
+      {/* ── Sticky top action bar ───────────────────────────────────────────── */}
+      <div className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-gray-100 bg-white/95 px-6 py-2.5 backdrop-blur-sm">
+        {/* Left: back + doc name */}
+        <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={() => router.back()}
-            className="flex items-center gap-1.5 text-sm text-gray-500 transition-colors hover:text-gray-900"
+            className="flex shrink-0 items-center text-gray-400 transition-colors hover:text-gray-800"
           >
             <ArrowLeft size={16} />
-            Back
           </button>
+          <span className="max-w-xs truncate text-sm text-gray-400">
+            {title || 'Untitled story'}
+          </span>
+        </div>
 
-          <div className="flex items-center gap-3">
-            {/* Visibility toggle */}
-            <div className="flex items-center rounded-full border border-gray-200 bg-gray-50 p-0.5">
-              <button
-                type="button"
-                onClick={() => setVisibility('PRIVATE')}
-                title="Private"
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all ${
-                  visibility === 'PRIVATE'
-                    ? 'bg-white shadow-sm text-gray-800'
-                    : 'text-gray-400 hover:text-gray-600'
-                }`}
-              >
-                <Lock size={12} />
-                Private
-              </button>
-              <button
-                type="button"
-                onClick={() => setVisibility('PUBLIC')}
-                title="Share anonymously"
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all ${
-                  visibility === 'PUBLIC'
-                    ? 'bg-white shadow-sm text-gray-800'
-                    : 'text-gray-400 hover:text-gray-600'
-                }`}
-              >
-                <Globe size={12} />
-                Public
-              </button>
-            </div>
+        {/* Center: word count */}
+        <span className="hidden text-xs tabular-nums text-gray-300 sm:block">
+          {wordCount} {wordCount === 1 ? 'word' : 'words'}
+        </span>
 
-            {/* Save / Publish */}
+        {/* Right: visibility + publish */}
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="flex items-center rounded-full border border-gray-200 bg-gray-50 p-0.5">
             <button
-              type="submit"
-              disabled={saving}
-              className="flex items-center gap-2 rounded-full bg-violet-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60 active:scale-95"
+              type="button"
+              onClick={() => setVisibility('PRIVATE')}
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all ${
+                visibility === 'PRIVATE'
+                  ? 'bg-white text-gray-800 shadow-sm'
+                  : 'text-gray-400 hover:text-gray-600'
+              }`}
             >
-              {saving ? (
-                <Loader2 size={14} className="animate-spin" />
-              ) : (
-                <Save size={14} />
-              )}
-              {saving ? 'Saving…' : story ? 'Update' : 'Publish'}
+              <EyeOff size={11} />
+              Private
+            </button>
+            <button
+              type="button"
+              onClick={() => setVisibility('PUBLIC')}
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all ${
+                visibility === 'PUBLIC'
+                  ? 'bg-white text-gray-800 shadow-sm'
+                  : 'text-gray-400 hover:text-gray-600'
+              }`}
+            >
+              <Eye size={11} />
+              Public
             </button>
           </div>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="flex items-center gap-2 rounded-full bg-violet-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60 active:scale-95"
+          >
+            {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+            {saving ? 'Saving…' : story ? 'Update' : 'Publish'}
+          </button>
         </div>
+      </div>
 
-        {/* ── Document area ──────────────────────────────────────────── */}
-        <div className="mx-auto w-full max-w-3xl px-4 pt-10 pb-4">
-          {error && (
-            <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-              {error}
-            </div>
-          )}
+      {/* ── Document area ───────────────────────────────────────────────────── */}
+      <div className="mx-auto w-full max-w-2xl flex-1 px-6 pb-20 pt-12">
+        {error && (
+          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+            {error}
+          </div>
+        )}
 
-          {/* Title */}
+        {/* Title */}
+        <input
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          required
+          placeholder="Untitled…"
+          className="mb-4 w-full border-none bg-transparent text-[2.6rem] font-extrabold leading-tight tracking-tight text-gray-900 placeholder:text-gray-200 outline-none"
+        />
+
+        {/* Tags row + separator */}
+        <div className="mb-10 flex flex-wrap items-center gap-2 border-b border-gray-100 pb-6">
+          {tags.map((tag) => (
+            <span
+              key={tag}
+              className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700"
+            >
+              {tag}
+              <button
+                type="button"
+                onClick={() => handleRemoveTag(tag)}
+                className="text-violet-400 hover:text-violet-700"
+              >
+                <X size={9} />
+              </button>
+            </span>
+          ))}
           <input
             type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            required
-            placeholder="Untitled story…"
-            className="mb-2 w-full border-none bg-transparent text-5xl font-extrabold tracking-tight text-gray-900 placeholder:text-gray-200 outline-none"
+            value={tagInput}
+            onChange={(e) => setTagInput(e.target.value)}
+            onKeyDown={handleAddTag}
+            placeholder={tags.length === 0 ? '+ Add tags (press Enter)…' : '+ tag'}
+            className="border-none bg-transparent text-sm text-gray-400 placeholder:text-gray-300 outline-none"
           />
-
-          {/* Tags inline below title */}
-          <div className="mb-8 flex flex-wrap items-center gap-2">
-            {tags.map((tag) => (
-              <span
-                key={tag}
-                className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1 text-xs font-medium text-violet-700"
-              >
-                <Tag size={10} />
-                {tag}
-                <button
-                  type="button"
-                  onClick={() => handleRemoveTag(tag)}
-                  className="text-violet-400 hover:text-violet-700 transition-colors"
-                >
-                  <X size={10} />
-                </button>
-              </span>
-            ))}
-            <input
-              type="text"
-              value={tagInput}
-              onChange={(e) => setTagInput(e.target.value)}
-              onKeyDown={handleAddTag}
-              placeholder={tags.length === 0 ? 'Add tags (press Enter)…' : 'Add tag…'}
-              className="min-w-[140px] flex-1 border-none bg-transparent text-sm text-gray-500 placeholder:text-gray-300 outline-none"
-            />
-          </div>
-
-          {/* Editor */}
-          <StoryEditor initialBlocks={initialBlocks} />
-
-          {/* Cover images */}
-          <div className="mt-8">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleImageUpload}
-              disabled={uploading}
-              className="hidden"
-              id="image-upload"
-            />
-            <label
-              htmlFor="image-upload"
-              className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-dashed border-gray-300 px-4 py-2 text-sm text-gray-400 transition-colors hover:border-violet-400 hover:text-violet-600"
-            >
-              <ImageIcon size={15} />
-              {uploading ? 'Uploading…' : 'Attach image'}
-            </label>
-
-            {imageUrls.length > 0 && (
-              <div className="mt-4 grid grid-cols-3 gap-3">
-                {imageUrls.map((url) => (
-                  <div key={url} className="group relative">
-                    <Image
-                      src={url}
-                      alt="Story image"
-                      width={200}
-                      height={200}
-                      className="h-28 w-full rounded-xl object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveImage(url)}
-                      className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100"
-                    >
-                      <X size={12} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
-      </form>
 
-      {cropModalImage && isOpen && (
-        <ImageCropperModal
-          image={cropModalImage}
-          onClose={closeCropper}
-          onCropComplete={(croppedBlob) => handleCroppedImage(croppedBlob)}
-        />
-      )}
-    </>
+        {/* Editor */}
+        <StoryEditor initialBlocks={initialBlocks} uploadFile={uploadFile} />
+      </div>
+    </form>
   )
 }

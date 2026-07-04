@@ -45,10 +45,16 @@ export const htmlToBlocks = (html: string): Block[] => {
       case 'figure': {
         const img = element.querySelector('img')
         if (img?.getAttribute('src')) {
+          // Parse widthPercent from inline style if present (e.g. style="width:50%")
+          const styleWidth = (element as HTMLElement).style?.width
+          const widthPercent = styleWidth?.endsWith('%')
+            ? parseInt(styleWidth, 10)
+            : undefined
           blocks.push(
             createBlock('image', {
               url: img.getAttribute('src') || '',
               caption: element.querySelector('figcaption')?.textContent?.trim() ?? '',
+              ...(widthPercent ? { widthPercent } : {}),
             })
           )
         }

@@ -9,13 +9,15 @@ import {
   Heading3,
   Quote,
   List,
-  Image,
-  RotateCcw,
+  ImageIcon,
 } from 'lucide-react'
+
+const DIVIDER = () => (
+  <div className="mx-1 h-4 w-px bg-gray-200 self-center shrink-0" />
+)
 
 const EditorToolbar = memo(() => {
   const addBlock = useEditorStore((state) => state.addBlock)
-  const resetEditor = useEditorStore((state) => state.resetEditor)
 
   const handleAdd = useCallback(
     (type: Parameters<typeof createBlock>[0], data?: Record<string, unknown>) =>
@@ -23,92 +25,77 @@ const EditorToolbar = memo(() => {
     [addBlock]
   )
 
-  const toolbarItems = [
-    {
-      label: 'Text',
-      icon: <Type size={14} />,
-      action: () => handleAdd('paragraph'),
-      title: 'Add paragraph',
-    },
-    {
-      label: 'H2',
-      icon: <Heading2 size={14} />,
-      action: () => handleAdd('heading', { level: 2 }),
-      title: 'Add Heading 2',
-    },
-    {
-      label: 'H3',
-      icon: <Heading3 size={14} />,
-      action: () => handleAdd('heading', { level: 3 }),
-      title: 'Add Heading 3',
-    },
-    {
-      label: 'Quote',
-      icon: <Quote size={14} />,
-      action: () => handleAdd('quote'),
-      title: 'Add quote',
-    },
-    {
-      label: 'List',
-      icon: <List size={14} />,
-      action: () => handleAdd('list'),
-      title: 'Add list',
-    },
-    {
-      label: 'Image',
-      icon: <Image size={14} />,
-      action: () => handleAdd('image'),
-      title: 'Add image',
-    },
-  ]
-
   return (
-    <div className="flex items-center gap-1 px-4 py-2">
-      <span className="mr-2 text-xs font-medium tracking-wide text-gray-400 uppercase select-none">
-        Insert
-      </span>
-      <div className="flex items-center gap-0.5">
-        {toolbarItems.map((item) => (
-          <button
-            key={item.label}
-            type="button"
-            onClick={item.action}
-            title={item.title}
-            className="
-              flex items-center gap-1.5 rounded-md px-2.5 py-1.5
-              text-xs font-medium text-gray-500
-              transition-all duration-150
-              hover:bg-gray-100 hover:text-gray-800
-              active:scale-95
-            "
-          >
-            {item.icon}
-            <span>{item.label}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="ml-auto">
-        <button
-          type="button"
-          onClick={() => resetEditor()}
-          title="Clear all content"
-          className="
-            flex items-center gap-1.5 rounded-md px-2.5 py-1.5
-            text-xs font-medium text-gray-400
-            transition-all duration-150
-            hover:bg-red-50 hover:text-red-500
-            active:scale-95
-          "
-        >
-          <RotateCcw size={13} />
-          <span>Clear</span>
-        </button>
-      </div>
+    <div className="flex items-center gap-0.5 py-1.5">
+      {/* Text blocks */}
+      <ToolbarBtn
+        icon={<Type size={13} />}
+        label="Text"
+        title="Add paragraph (⌘↵)"
+        onClick={() => handleAdd('paragraph')}
+      />
+      <DIVIDER />
+      <ToolbarBtn
+        icon={<Heading2 size={13} />}
+        label="H2"
+        title="Heading 2"
+        onClick={() => handleAdd('heading', { level: 2 })}
+      />
+      <ToolbarBtn
+        icon={<Heading3 size={13} />}
+        label="H3"
+        title="Heading 3"
+        onClick={() => handleAdd('heading', { level: 3 })}
+      />
+      <DIVIDER />
+      <ToolbarBtn
+        icon={<Quote size={13} />}
+        label="Quote"
+        title="Blockquote"
+        onClick={() => handleAdd('quote')}
+      />
+      <ToolbarBtn
+        icon={<List size={13} />}
+        label="List"
+        title="Bulleted list"
+        onClick={() => handleAdd('list')}
+      />
+      <DIVIDER />
+      <ToolbarBtn
+        icon={<ImageIcon size={13} />}
+        label="Image"
+        title="Insert image"
+        onClick={() => handleAdd('image')}
+      />
     </div>
   )
 })
 
 EditorToolbar.displayName = 'EditorToolbar'
+
+// ── Shared button component ───────────────────────────────────────────────────
+function ToolbarBtn({
+  icon,
+  label,
+  title,
+  onClick,
+}: {
+  icon: React.ReactNode
+  label: string
+  title: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      title={title}
+      onClick={onClick}
+      className="flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium text-gray-500 transition-all hover:bg-gray-100 hover:text-gray-800 active:scale-95"
+    >
+      {icon}
+      <span>{label}</span>
+    </button>
+  )
+}
 
 export default EditorToolbar
