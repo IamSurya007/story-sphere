@@ -1,10 +1,15 @@
 'use client'
 
-import { memo, useCallback, useMemo } from 'react'
-import type { ChangeEvent } from 'react'
+import {
+  memo,
+  useCallback,
+  useRef,
+  useEffect,
+  type KeyboardEvent,
+} from 'react'
 import type { ListBlockData } from '@/lib/editor/types'
 import { useEditorStore } from '@/stores/editor-store'
-import BlockActions from '../toolbar/block-actions'
+import { createBlock } from '@/lib/editor/types'
 
 interface ListBlockProps {
   blockId: string
@@ -12,28 +17,135 @@ interface ListBlockProps {
 }
 
 const ListBlock = memo(({ blockId, data }: ListBlockProps) => {
-  const updateBlock = useEditorStore((state) => state.updateBlock)
+  const updateBlock = useEditorStore((s) => s.updateBlock)
+  const insertBlockAfter = useEditorStore((s) => s.insertBlockAfter)
+  const removeBlockAndFocusPrev = useEditorStore((s) => s.removeBlockAndFocusPrev)
 
-  const handleItemsChange = useCallback(
-    (event: ChangeEvent<HTMLTextAreaElement>) => {
-      const items = event.target.value.split('\n')
-      updateBlock(blockId, { items })
+  // Refs array for each list item
+  const itemRefs = useRef<(HTMLDivElement | null)[]>([])
+
+  // Sync item refs length
+  useEffect(() => {
+    itemRefs.current = itemRefs.current.slice(0, data.items.length)
+  }, [data.items.length])
+
+  // Sync DOM value for each item
+  useEffect(() => {
+    data.items.forEach((item, i) => {
+      const el = itemRefs.current[i]
+      if (el && el.innerText !== item) {
+        el.innerText = item
+      }
+    })
+  }, [data.items])
+
+  const handleItemInput = useCallback(
+    (index: number) => {
+      const el = itemRefs.current[index]
+      if (!el) return
+      const updated = [...data.items]
+      updated[index] = el.innerText
+      updateBlock(blockId, { items: updated })
     },
-    [blockId, updateBlock]
+    [blockId, data.items, updateBlock]
   )
 
-  const listValue = useMemo(() => data.items.join('\n'), [data.items])
+  const focusItem = useCallback((index: number, atEnd = true) => {
+    const el = itemRefs.current[index]
+    if (!el) return
+    el.focus()
+    const range = document.createRange()
+    const sel = window.getSelection()
+    range.selectNodeContents(el)
+    range.collapse(!atEnd)
+    sel?.removeAllRanges()
+    sel?.addRange(range)
+  }, [])
+
+  const handleItemKeyDown = useCallback(
+    (e: KeyboardEvent<HTMLDivElement>, index: number) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault()
+        const el = itemRefs.current[index]
+        const currentText = el?.innerText ?? ''
+
+        if (currentText.trim() === '' && index === data.items.length - 1) {
+          // Last item is empty → exit list, create paragraph after block
+          const updated = data.items.slice(0, -1)
+          updateBlock(blockId, { items: updated.length ? updated : [''] })
+          insertBlockAfter(blockId, createBlock('paragraph'))
+          return
+        }
+
+        // Insert new empty item after current
+        const updated = [...data.items]
+        updated.splice(index + 1, 0, '')
+        updateBlock(blockId, { items: updated })
+
+        // Focus the new item after render
+        requestAnimationFrame(() => focusItem(index + 1))
+        return
+      }
+
+      if (e.key === 'Backspace') {
+        const el = itemRefs.current[index]
+        const isEmpty = !el?.innerText.trim()
+        if (isEmpty) {
+          e.preventDefault()
+          if (data.items.length === 1) {
+            // Only item — remove the whole block
+            removeBlockAndFocusPrev(blockId)
+            return
+          }
+          // Remove this item and focus previous
+          const updated = data.items.filter((_, i) => i !== index)
+          updateBlock(blockId, { items: updated })
+          requestAnimationFrame(() => focusItem(Math.max(0, index - 1)))
+          return
+        }
+      }
+
+      if (e.key === 'ArrowUp' && index === 0) {
+        // Let editor-level arrow handling happen (via data-block-id selector)
+        return
+      }
+      if (e.key === 'ArrowDown' && index === data.items.length - 1) {
+        return
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        focusItem(index - 1)
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        focusItem(index + 1)
+      }
+    },
+    [blockId, data.items, updateBlock, insertBlockAfter, removeBlockAndFocusPrev, focusItem]
+  )
 
   return (
-    <div className="bg-white p-4">
-      <BlockActions blockId={blockId} />
-      <textarea
-        className="mt-3 w-full resize-none rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-primary-900 focus:border-accent-300 focus:outline-none"
-        placeholder="List item per line"
-        rows={4}
-        value={listValue}
-        onChange={handleItemsChange}
-      />
+    <div data-block-id={blockId} className="group relative px-16 py-1">
+      <ul className="space-y-0.5">
+        {data.items.map((item, index) => (
+          <li key={index} className="flex items-start gap-3">
+            <span className="mt-[0.35em] h-2 w-2 flex-shrink-0 rounded-full bg-gray-400" />
+            <div
+              ref={(el) => { itemRefs.current[index] = el }}
+              contentEditable
+              suppressContentEditableWarning
+              onInput={() => handleItemInput(index)}
+              onKeyDown={(e) => handleItemKeyDown(e, index)}
+              data-placeholder="List item"
+              className="
+                min-h-[1.5em] flex-1 text-lg leading-relaxed text-gray-800
+                outline-none empty:before:text-gray-300
+                empty:before:content-[attr(data-placeholder)]
+              "
+            />
+          </li>
+        ))}
+      </ul>
     </div>
   )
 })
@@ -41,4 +153,3 @@ const ListBlock = memo(({ blockId, data }: ListBlockProps) => {
 ListBlock.displayName = 'ListBlock'
 
 export default ListBlock
-

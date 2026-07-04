@@ -4,7 +4,7 @@ import { memo, useCallback } from 'react'
 import type { ChangeEvent } from 'react'
 import type { QuoteBlockData } from '@/lib/editor/types'
 import { useEditorStore } from '@/stores/editor-store'
-import BlockActions from '../toolbar/block-actions'
+import { useContentEditable } from '../hooks/use-content-editable'
 
 interface QuoteBlockProps {
   blockId: string
@@ -14,10 +14,8 @@ interface QuoteBlockProps {
 const QuoteBlock = memo(({ blockId, data }: QuoteBlockProps) => {
   const updateBlock = useEditorStore((state) => state.updateBlock)
 
-  const handleQuoteChange = useCallback(
-    (event: ChangeEvent<HTMLTextAreaElement>) => {
-      updateBlock(blockId, { text: event.target.value })
-    },
+  const handleChange = useCallback(
+    (text: string) => updateBlock(blockId, { text }),
     [blockId, updateBlock]
   )
 
@@ -28,24 +26,38 @@ const QuoteBlock = memo(({ blockId, data }: QuoteBlockProps) => {
     [blockId, updateBlock]
   )
 
+  const { callbackRef, handleInput, handleKeyDown } = useContentEditable({
+    blockId,
+    value: data.text,
+    onChange: handleChange,
+  })
+
   return (
-    <div className="bg-white p-4">
-      <BlockActions blockId={blockId} />
-      <div className="mt-3 rounded-xl border-l-4 border-accent-400 bg-accent-50 p-4">
-        <textarea
-          className="w-full resize-none bg-transparent text-lg italic text-primary-900 focus:outline-none"
-          placeholder="Add a quote..."
-          rows={3}
-          value={data.text}
-          onChange={handleQuoteChange}
+    <div data-block-id={blockId} className="group relative px-16 py-2">
+      <blockquote className="relative rounded-r-xl border-l-4 border-violet-400 bg-violet-50/60 py-4 pl-6 pr-4">
+        <span className="absolute -top-2 left-4 text-4xl leading-none text-violet-200 select-none">
+          &ldquo;
+        </span>
+        <div
+          ref={callbackRef}
+          contentEditable
+          suppressContentEditableWarning
+          onInput={handleInput}
+          onKeyDown={handleKeyDown}
+          data-placeholder="Write a quote..."
+          className="
+            relative min-h-[1.5em] w-full text-lg italic leading-relaxed text-gray-700
+            outline-none empty:before:text-gray-300 empty:before:not-italic
+            empty:before:content-[attr(data-placeholder)]
+          "
         />
         <input
-          className="mt-3 w-full border-none bg-transparent text-sm text-primary-500 focus:outline-none"
-          placeholder="Source (optional)"
+          className="mt-3 w-full border-none bg-transparent text-sm text-gray-400 placeholder:text-gray-300 outline-none"
+          placeholder="— Source (optional)"
           value={data.cite ?? ''}
           onChange={handleCiteChange}
         />
-      </div>
+      </blockquote>
     </div>
   )
 })
@@ -53,4 +65,3 @@ const QuoteBlock = memo(({ blockId, data }: QuoteBlockProps) => {
 QuoteBlock.displayName = 'QuoteBlock'
 
 export default QuoteBlock
-

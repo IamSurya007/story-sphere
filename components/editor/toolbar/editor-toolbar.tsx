@@ -1,71 +1,108 @@
 'use client'
 
-import { memo, useCallback, useMemo } from 'react'
+import { memo, useCallback } from 'react'
 import { useEditorStore } from '@/stores/editor-store'
 import { createBlock } from '@/lib/editor/types'
+import {
+  Type,
+  Heading2,
+  Heading3,
+  Quote,
+  List,
+  Image,
+  RotateCcw,
+} from 'lucide-react'
 
 const EditorToolbar = memo(() => {
   const addBlock = useEditorStore((state) => state.addBlock)
   const resetEditor = useEditorStore((state) => state.resetEditor)
 
-  const handleAddParagraph = useCallback(
-    () => addBlock(createBlock('paragraph')),
+  const handleAdd = useCallback(
+    (type: Parameters<typeof createBlock>[0], data?: Record<string, unknown>) =>
+      addBlock(createBlock(type, data as never)),
     [addBlock]
   )
-  const handleAddHeading = useCallback(
-    () => addBlock(createBlock('heading')),
-    [addBlock]
-  )
-  const handleAddImage = useCallback(
-    () => addBlock(createBlock('image')),
-    [addBlock]
-  )
-  const handleAddQuote = useCallback(
-    () => addBlock(createBlock('quote')),
-    [addBlock]
-  )
-  const handleAddList = useCallback(
-    () => addBlock(createBlock('list')),
-    [addBlock]
-  )
-  const handleReset = useCallback(() => resetEditor(), [resetEditor])
 
-  const toolbarButtons = useMemo(
-    () => [
-      { label: 'Paragraph', handler: handleAddParagraph },
-      { label: 'Heading', handler: handleAddHeading },
-      { label: 'Image', handler: handleAddImage },
-      { label: 'Quote', handler: handleAddQuote },
-      { label: 'List', handler: handleAddList },
-    ],
-    [
-      handleAddHeading,
-      handleAddImage,
-      handleAddList,
-      handleAddParagraph,
-      handleAddQuote,
-    ]
-  )
+  const toolbarItems = [
+    {
+      label: 'Text',
+      icon: <Type size={14} />,
+      action: () => handleAdd('paragraph'),
+      title: 'Add paragraph',
+    },
+    {
+      label: 'H2',
+      icon: <Heading2 size={14} />,
+      action: () => handleAdd('heading', { level: 2 }),
+      title: 'Add Heading 2',
+    },
+    {
+      label: 'H3',
+      icon: <Heading3 size={14} />,
+      action: () => handleAdd('heading', { level: 3 }),
+      title: 'Add Heading 3',
+    },
+    {
+      label: 'Quote',
+      icon: <Quote size={14} />,
+      action: () => handleAdd('quote'),
+      title: 'Add quote',
+    },
+    {
+      label: 'List',
+      icon: <List size={14} />,
+      action: () => handleAdd('list'),
+      title: 'Add list',
+    },
+    {
+      label: 'Image',
+      icon: <Image size={14} />,
+      action: () => handleAdd('image'),
+      title: 'Add image',
+    },
+  ]
 
   return (
-    <div className="flex flex-wrap items-center gap-3 border-b border-primary-100 bg-primary-50 px-4 py-3">
-      {toolbarButtons.map((button) => (
-        <button
-          key={button.label}
-          type="button"
-          onClick={button.handler}
-          className="rounded-full border border-primary-200 px-3 py-1 text-sm text-primary-700 transition-colors hover:border-accent-400 hover:text-accent-600"
-        >
-          {button.label}
-        </button>
-      ))}
+    <div className="flex items-center gap-1 px-4 py-2">
+      <span className="mr-2 text-xs font-medium tracking-wide text-gray-400 uppercase select-none">
+        Insert
+      </span>
+      <div className="flex items-center gap-0.5">
+        {toolbarItems.map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            onClick={item.action}
+            title={item.title}
+            className="
+              flex items-center gap-1.5 rounded-md px-2.5 py-1.5
+              text-xs font-medium text-gray-500
+              transition-all duration-150
+              hover:bg-gray-100 hover:text-gray-800
+              active:scale-95
+            "
+          >
+            {item.icon}
+            <span>{item.label}</span>
+          </button>
+        ))}
+      </div>
+
       <div className="ml-auto">
         <button
           type="button"
-          onClick={handleReset}
-          className="rounded-md border border-transparent px-3 py-1 text-sm text-primary-500 transition-colors hover:border-primary-200 hover:text-primary-800"
+          onClick={() => resetEditor()}
+          title="Clear all content"
+          className="
+            flex items-center gap-1.5 rounded-md px-2.5 py-1.5
+            text-xs font-medium text-gray-400
+            transition-all duration-150
+            hover:bg-red-50 hover:text-red-500
+            active:scale-95
+          "
         >
-          Reset
+          <RotateCcw size={13} />
+          <span>Clear</span>
         </button>
       </div>
     </div>
@@ -75,4 +112,3 @@ const EditorToolbar = memo(() => {
 EditorToolbar.displayName = 'EditorToolbar'
 
 export default EditorToolbar
-

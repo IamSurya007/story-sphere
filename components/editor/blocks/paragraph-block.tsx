@@ -1,10 +1,9 @@
 'use client'
 
 import { memo, useCallback } from 'react'
-import type { ChangeEvent } from 'react'
 import type { ParagraphBlockData } from '@/lib/editor/types'
 import { useEditorStore } from '@/stores/editor-store'
-import BlockActions from '../toolbar/block-actions'
+import { useContentEditable } from '../hooks/use-content-editable'
 
 interface ParagraphBlockProps {
   blockId: string
@@ -15,21 +14,29 @@ const ParagraphBlock = memo(({ blockId, data }: ParagraphBlockProps) => {
   const updateBlock = useEditorStore((state) => state.updateBlock)
 
   const handleChange = useCallback(
-    (event: ChangeEvent<HTMLTextAreaElement>) => {
-      updateBlock(blockId, { text: event.target.value })
-    },
+    (text: string) => updateBlock(blockId, { text }),
     [blockId, updateBlock]
   )
 
+  const { callbackRef, handleInput, handleKeyDown } = useContentEditable({
+    blockId,
+    value: data.text,
+    onChange: handleChange,
+  })
+
   return (
-    <div className="bg-white p-4">
-      <BlockActions blockId={blockId} />
-      <textarea
-        className="mt-3 w-full resize-none rounded-lg border border-transparent bg-transparent p-0 text-lg text-primary-900 focus:border-accent-300 focus:outline-none"
-        placeholder="Write something..."
-        value={data.text}
-        onChange={handleChange}
-        rows={3}
+    <div data-block-id={blockId} className="group relative px-16 py-1">
+      <div
+        ref={callbackRef}
+        contentEditable
+        suppressContentEditableWarning
+        onInput={handleInput}
+        onKeyDown={handleKeyDown}
+        data-placeholder="Start writing, or press '/' for commands..."
+        className="
+          min-h-[1.5em] w-full text-lg leading-relaxed text-gray-800
+          outline-none empty:before:text-gray-300 empty:before:content-[attr(data-placeholder)]
+        "
       />
     </div>
   )
@@ -38,4 +45,3 @@ const ParagraphBlock = memo(({ blockId, data }: ParagraphBlockProps) => {
 ParagraphBlock.displayName = 'ParagraphBlock'
 
 export default ParagraphBlock
-

@@ -1,7 +1,6 @@
 'use client'
 
-import { memo, useMemo } from 'react'
-import { shallow } from 'zustand/shallow'
+import { memo } from 'react'
 import { useEditorStore } from '@/stores/editor-store'
 import ParagraphBlock from './blocks/paragraph-block'
 import HeadingBlock from './blocks/heading-block'
@@ -15,12 +14,7 @@ interface BlockRendererProps {
 
 const BlockRenderer = memo(({ blockId }: BlockRendererProps) => {
   const block = useEditorStore(
-    useMemo(
-      () => (state: ReturnType<typeof useEditorStore.getState>) =>
-        state.blocks.find((item) => item.id === blockId),
-      [blockId]
-    ),
-    shallow
+    (state) => state.blocks.find((item) => item.id === blockId)
   )
 
   if (!block) {

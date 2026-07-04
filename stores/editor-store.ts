@@ -6,16 +6,20 @@ import { createBlock, getInitialBlocks } from '@/lib/editor/types'
 
 interface EditorState {
   blocks: Block[]
+  focusBlockId: string | null
   addBlock: (block: Block) => void
+  insertBlockAfter: (id: string, block: Block) => void
   updateBlock: <Type extends BlockType>(
     id: string,
     data: Partial<BlockDataMap[Type]>
   ) => void
   removeBlock: (id: string) => void
+  removeBlockAndFocusPrev: (id: string) => void
   moveBlockUp: (id: string) => void
   moveBlockDown: (id: string) => void
   resetEditor: () => void
   setBlocks: (blocks: Block[]) => void
+  setFocusBlockId: (id: string | null) => void
   addAIParagraph: (text: string) => void
   rewriteBlock: (id: string, text: string) => void
   expandBlock: (id: string) => void
@@ -30,11 +34,24 @@ const swapBlocks = (list: Block[], sourceIndex: number, targetIndex: number) => 
 
 export const useEditorStore = create<EditorState>((set, get) => ({
   blocks: getInitialBlocks(),
+  focusBlockId: null,
 
   addBlock: (block) =>
     set((state) => ({
       blocks: [...state.blocks, block],
+      focusBlockId: block.id,
     })),
+
+  insertBlockAfter: (id, block) =>
+    set((state) => {
+      const index = state.blocks.findIndex((b) => b.id === id)
+      if (index === -1) {
+        return { blocks: [...state.blocks, block] as Block[], focusBlockId: block.id }
+      }
+      const updated = [...state.blocks]
+      updated.splice(index + 1, 0, block)
+      return { blocks: updated as Block[], focusBlockId: block.id }
+    }),
 
   updateBlock: (id, data) =>
     set((state) => ({
@@ -48,13 +65,24 @@ export const useEditorStore = create<EditorState>((set, get) => ({
               },
             }
           : block
-      ),
+      ) as Block[],
     })),
 
   removeBlock: (id) =>
     set((state) => ({
-      blocks: state.blocks.filter((block) => block.id !== id),
+      blocks: state.blocks.filter((block) => block.id !== id) as Block[],
     })),
+
+  removeBlockAndFocusPrev: (id) =>
+    set((state) => {
+      const index = state.blocks.findIndex((b) => b.id === id)
+      const filtered = state.blocks.filter((b) => b.id !== id) as Block[]
+      const prevBlock = filtered[Math.max(0, index - 1)]
+      return {
+        blocks: filtered.length ? filtered : getInitialBlocks(),
+        focusBlockId: prevBlock?.id ?? null,
+      }
+    }),
 
   moveBlockUp: (id) =>
     set((state) => {
@@ -74,12 +102,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       }
     }),
 
-  resetEditor: () => set({ blocks: getInitialBlocks() }),
+  resetEditor: () => set({ blocks: getInitialBlocks(), focusBlockId: null }),
 
   setBlocks: (blocks) =>
     set({
       blocks: blocks.length ? blocks : getInitialBlocks(),
+      focusBlockId: null,
     }),
+
+  setFocusBlockId: (id) => set({ focusBlockId: id }),
 
   addAIParagraph: (text) => {
     if (!text?.trim()) return
@@ -141,4 +172,3 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }
   },
 }))
-

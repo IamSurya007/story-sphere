@@ -5,6 +5,7 @@ import { prisma } from '@/lib/db'
 import Image from 'next/image'
 import { formatDistanceToNow } from 'date-fns'
 import Link from 'next/link'
+import { StoryContent } from '@/components/story-content'
 
 export default async function StoryDetailPage({
   params,
@@ -101,10 +102,7 @@ export default async function StoryDetailPage({
           </div>
         )}
 
-        <div
-          className="prose prose-lg max-w-none dark:prose-invert"
-          dangerouslySetInnerHTML={{ __html: story.content }}
-        />
+        <StoryContent html={story.content} />
 
         <div className="mt-8 border-t border-primary-200 pt-6">
           <div className="flex items-center justify-between">
