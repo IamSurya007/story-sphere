@@ -25,7 +25,7 @@ const ParagraphBlock = memo(({ blockId, data }: ParagraphBlockProps) => {
   })
 
   return (
-    <div data-block-id={blockId} className="group relative px-16 py-1">
+    <div data-block-id={blockId} className="group relative py-1">
       <div
         ref={callbackRef}
         contentEditable

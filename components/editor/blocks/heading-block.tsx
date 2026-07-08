@@ -31,7 +31,7 @@ const HeadingBlock = memo(({ blockId, data }: HeadingBlockProps) => {
     : 'text-4xl font-extrabold'
 
   return (
-    <div data-block-id={blockId} className="group relative px-16 py-1">
+    <div data-block-id={blockId} className="group relative py-1">
       <Tag>
         <div
           ref={callbackRef}

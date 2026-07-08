@@ -125,7 +125,7 @@ const ListBlock = memo(({ blockId, data }: ListBlockProps) => {
   )
 
   return (
-    <div data-block-id={blockId} className="group relative px-16 py-1">
+    <div data-block-id={blockId} className="group relative py-1">
       <ul className="space-y-0.5">
         {data.items.map((item, index) => (
           <li key={index} className="flex items-start gap-3">

@@ -12,69 +12,49 @@ import {
   ImageIcon,
 } from 'lucide-react'
 
-const DIVIDER = () => (
-  <div className="mx-1 h-4 w-px bg-gray-200 self-center shrink-0" />
+const Sep = () => (
+  <div className="mx-0.5 h-5 w-px shrink-0 self-center bg-gray-200" />
 )
 
 const EditorToolbar = memo(() => {
-  const addBlock = useEditorStore((state) => state.addBlock)
+  const addBlock = useEditorStore((s) => s.addBlock)
 
-  const handleAdd = useCallback(
+  const add = useCallback(
     (type: Parameters<typeof createBlock>[0], data?: Record<string, unknown>) =>
       addBlock(createBlock(type, data as never)),
     [addBlock]
   )
 
   return (
-    <div className="flex items-center gap-0.5 py-1.5">
-      {/* Text blocks */}
-      <ToolbarBtn
-        icon={<Type size={13} />}
-        label="Text"
-        title="Add paragraph (⌘↵)"
-        onClick={() => handleAdd('paragraph')}
-      />
-      <DIVIDER />
-      <ToolbarBtn
-        icon={<Heading2 size={13} />}
-        label="H2"
-        title="Heading 2"
-        onClick={() => handleAdd('heading', { level: 2 })}
-      />
-      <ToolbarBtn
-        icon={<Heading3 size={13} />}
-        label="H3"
-        title="Heading 3"
-        onClick={() => handleAdd('heading', { level: 3 })}
-      />
-      <DIVIDER />
-      <ToolbarBtn
-        icon={<Quote size={13} />}
-        label="Quote"
-        title="Blockquote"
-        onClick={() => handleAdd('quote')}
-      />
-      <ToolbarBtn
-        icon={<List size={13} />}
-        label="List"
-        title="Bulleted list"
-        onClick={() => handleAdd('list')}
-      />
-      <DIVIDER />
-      <ToolbarBtn
-        icon={<ImageIcon size={13} />}
-        label="Image"
-        title="Insert image"
-        onClick={() => handleAdd('image')}
-      />
+    <div className="flex items-center gap-0.5 px-1 py-1">
+
+      {/* Insert label */}
+      <span className="mr-1 select-none text-[10px] font-semibold uppercase tracking-widest text-gray-300">
+        Insert
+      </span>
+
+      <Btn icon={<Type size={14} />} label="Text" title="Paragraph" onClick={() => add('paragraph')} />
+
+      <Sep />
+
+      <Btn icon={<Heading2 size={14} />} label="H2" title="Heading 2" onClick={() => add('heading', { level: 2 })} />
+      <Btn icon={<Heading3 size={14} />} label="H3" title="Heading 3" onClick={() => add('heading', { level: 3 })} />
+
+      <Sep />
+
+      <Btn icon={<Quote size={14} />} label="Quote" title="Blockquote" onClick={() => add('quote')} />
+      <Btn icon={<List size={14} />} label="List" title="Bulleted list" onClick={() => add('list')} />
+
+      <Sep />
+
+      <Btn icon={<ImageIcon size={14} />} label="Image" title="Insert image" onClick={() => add('image')} />
     </div>
   )
 })
 
 EditorToolbar.displayName = 'EditorToolbar'
 
-// ── Shared button component ───────────────────────────────────────────────────
-function ToolbarBtn({
+function Btn({
   icon,
   label,
   title,
@@ -90,7 +70,7 @@ function ToolbarBtn({
       type="button"
       title={title}
       onClick={onClick}
-      className="flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium text-gray-500 transition-all hover:bg-gray-100 hover:text-gray-800 active:scale-95"
+      className="flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium text-gray-500 transition-all hover:bg-gray-100 hover:text-gray-800 active:scale-[0.96]"
     >
       {icon}
       <span>{label}</span>

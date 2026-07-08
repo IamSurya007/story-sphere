@@ -33,7 +33,7 @@ const QuoteBlock = memo(({ blockId, data }: QuoteBlockProps) => {
   })
 
   return (
-    <div data-block-id={blockId} className="group relative px-16 py-2">
+    <div data-block-id={blockId} className="group relative py-2">
       <blockquote className="relative rounded-r-xl border-l-4 border-violet-400 bg-violet-50/60 py-4 pl-6 pr-4">
         <span className="absolute -top-2 left-4 text-4xl leading-none text-violet-200 select-none">
           &ldquo;

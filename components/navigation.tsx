@@ -8,6 +8,9 @@ export function Navigation() {
   const { data: session, status } = useSession()
   const pathname = usePathname()
 
+  // The write/edit pages have their own full-screen layout — hide the global nav
+  if (pathname.startsWith('/write')) return null
+
   const isActive = (path: string) => pathname === path
 
   if (status === 'loading') {
