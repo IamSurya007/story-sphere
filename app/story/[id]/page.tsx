@@ -38,10 +38,10 @@ export default async function StoryDetailPage({
   const isOwner = session?.user?.id === story.userId
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-12">
-      <article className="rounded-lg border border-primary-200 bg-white p-8">
+    <div className="mx-auto max-w-3xl px-4 py-6 sm:py-12">
+      <article className="rounded-lg border border-primary-200 bg-white p-5 sm:p-8">
         <div className="mb-6">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-center gap-4">
               {story.tags.length > 0 && (
                 <div className="flex flex-wrap gap-2">
@@ -62,7 +62,7 @@ export default async function StoryDetailPage({
             </span>
           </div>
 
-          <h1 className="mb-4 text-4xl font-serif text-primary-900">
+          <h1 className="mb-4 text-2xl font-serif text-primary-900 sm:text-4xl">
             {story.title}
           </h1>
 

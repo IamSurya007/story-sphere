@@ -46,13 +46,13 @@ export default async function MyJournalPage({
   ).sort()
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-12">
-      <div className="flex items-center justify-between mb-8">
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:py-12">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 sm:mb-8">
         <div>
-          <h1 className="text-4xl font-serif text-primary-900 mb-2">
+          <h1 className="mb-1 font-serif text-3xl text-primary-900 sm:text-4xl">
             My Journal
           </h1>
-          <p className="text-primary-600">
+          <p className="text-sm text-primary-600 sm:text-base">
             Your personal collection of stories and reflections
           </p>
         </div>

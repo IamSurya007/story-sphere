@@ -1,27 +1,34 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { useSession, signOut } from 'next-auth/react'
 import { usePathname } from 'next/navigation'
+import { Menu, X, PenLine, BookOpen, Users, LogOut } from 'lucide-react'
 
 export function Navigation() {
   const { data: session, status } = useSession()
   const pathname = usePathname()
+  const [menuOpen, setMenuOpen] = useState(false)
 
-  // The write/edit pages have their own full-screen layout — hide the global nav
+  // Write/edit pages have their own full-screen layout — hide the global nav
   if (pathname.startsWith('/write')) return null
 
   const isActive = (path: string) => pathname === path
 
+  const navLinks = [
+    { href: '/write', label: 'Write', icon: <PenLine size={16} /> },
+    { href: '/me', label: 'My Journal', icon: <BookOpen size={16} /> },
+    { href: '/stories', label: 'Community', icon: <Users size={16} /> },
+  ]
+
   if (status === 'loading') {
     return (
-      <nav className="border-b border-primary-200 bg-backround backdrop-blur-sm sticky top-0 z-50">
-        <div className="max-w-4xl mx-auto px-4 py-4">
+      <nav className="sticky top-0 z-50 border-b border-primary-200 bg-background backdrop-blur-sm">
+        <div className="mx-auto max-w-4xl px-4 py-4">
           <div className="flex items-center justify-between">
-            <Link href="/" className="text-2xl font-serif text-primary-800">
-              StorySphere
-            </Link>
-            <div className="h-6 w-20 bg-primary-100 rounded animate-pulse" />
+            <Link href="/" className="font-serif text-2xl text-primary-800">StorySphere</Link>
+            <div className="h-6 w-20 animate-pulse rounded bg-primary-100" />
           </div>
         </div>
       </nav>
@@ -30,22 +37,17 @@ export function Navigation() {
 
   if (!session) {
     return (
-      <nav className="border-b border-primary-200 bg-background backdrop-blur-sm sticky top-0 z-50">
-        <div className="max-w-4xl mx-auto px-4 py-4">
+      <nav className="sticky top-0 z-50 border-b border-primary-200 bg-background backdrop-blur-sm">
+        <div className="mx-auto max-w-4xl px-4 py-4">
           <div className="flex items-center justify-between">
-            <Link href="/" className="text-2xl font-serif text-primary-800">
-              StorySphere
-            </Link>
-            <div className="flex items-center gap-4">
-              <Link
-                href="/auth/signin"
-                className="text-primary-700 hover:text-primary-900 transition-colors"
-              >
+            <Link href="/" className="font-serif text-2xl text-primary-800">StorySphere</Link>
+            <div className="flex items-center gap-3">
+              <Link href="/auth/signin" className="text-sm text-primary-700 transition-colors hover:text-primary-900">
                 Sign In
               </Link>
               <Link
                 href="/auth/signup"
-                className="px-4 py-2 bg-accent-600 text-white rounded-lg hover:bg-accent-700 transition-colors font-medium shadow-sm"
+                className="rounded-lg bg-accent-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-accent-700"
               >
                 Get Started
               </Link>
@@ -57,53 +59,72 @@ export function Navigation() {
   }
 
   return (
-    <nav className="border-b border-primary-200 bg-backround backdrop-blur-sm sticky top-0 z-50">
-      <div className="max-w-4xl mx-auto px-4 py-4">
+    <nav className="sticky top-0 z-50 border-b border-primary-200 bg-background backdrop-blur-sm">
+      <div className="mx-auto max-w-4xl px-4 py-3">
         <div className="flex items-center justify-between">
-          <Link href="/" className="text-2xl font-serif text-primary-800">
-            StorySphere
-          </Link>
-          <div className="flex items-center gap-6">
-            <Link
-              href="/write"
-              className={`px-4 py-2 rounded-lg transition-colors ${
-                isActive('/write')
-                  ? 'bg-primary-100 text-primary-900'
-                  : 'text-primary-700 hover:text-primary-900'
-              }`}
-            >
-              Write
-            </Link>
-            <Link
-              href="/me"
-              className={`px-4 py-2 rounded-lg transition-colors ${
-                isActive('/me')
-                  ? 'bg-primary-100 text-primary-900'
-                  : 'text-primary-700 hover:text-primary-900'
-              }`}
-            >
-              My Journal
-            </Link>
-            <Link
-              href="/stories"
-              className={`px-4 py-2 rounded-lg transition-colors ${
-                isActive('/stories')
-                  ? 'bg-primary-100 text-primary-900'
-                  : 'text-primary-700 hover:text-primary-900'
-              }`}
-            >
-              Community
-            </Link>
+          <Link href="/" className="font-serif text-2xl text-primary-800">StorySphere</Link>
+
+          {/* Desktop links */}
+          <div className="hidden items-center gap-1 sm:flex">
+            {navLinks.map(({ href, label }) => (
+              <Link
+                key={href}
+                href={href}
+                className={`rounded-lg px-3 py-2 text-sm transition-colors ${
+                  isActive(href)
+                    ? 'bg-primary-100 text-primary-900 font-medium'
+                    : 'text-primary-700 hover:text-primary-900 hover:bg-primary-50'
+                }`}
+              >
+                {label}
+              </Link>
+            ))}
             <button
               onClick={() => signOut()}
-              className="text-primary-600 hover:text-primary-900 transition-colors"
+              className="ml-2 rounded-lg px-3 py-2 text-sm text-primary-600 transition-colors hover:bg-primary-50 hover:text-primary-900"
             >
               Sign Out
             </button>
           </div>
+
+          {/* Mobile hamburger */}
+          <button
+            onClick={() => setMenuOpen((o) => !o)}
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-primary-700 transition-colors hover:bg-primary-100 sm:hidden"
+            aria-label="Toggle menu"
+          >
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
         </div>
       </div>
+
+      {/* Mobile dropdown */}
+      {menuOpen && (
+        <div className="border-t border-primary-100 bg-background px-4 pb-4 pt-2 sm:hidden">
+          {navLinks.map(({ href, label, icon }) => (
+            <Link
+              key={href}
+              href={href}
+              onClick={() => setMenuOpen(false)}
+              className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors ${
+                isActive(href)
+                  ? 'bg-primary-100 text-primary-900 font-medium'
+                  : 'text-primary-700 hover:bg-primary-50'
+              }`}
+            >
+              {icon}
+              {label}
+            </Link>
+          ))}
+          <button
+            onClick={() => { signOut(); setMenuOpen(false) }}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-primary-600 transition-colors hover:bg-primary-50"
+          >
+            <LogOut size={16} />
+            Sign Out
+          </button>
+        </div>
+      )}
     </nav>
   )
 }
-

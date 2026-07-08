@@ -41,8 +41,8 @@ export default async function PublicStoriesPage({
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-12">
-      <div className="mb-8">
-        <h1 className="text-4xl font-serif text-primary-900 mb-2">
+      <div className="mb-6 sm:mb-8">
+        <h1 className="mb-2 font-serif text-3xl text-primary-900 sm:text-4xl">
           Community Stories
         </h1>
         <p className="text-primary-600">
@@ -52,7 +52,7 @@ export default async function PublicStoriesPage({
 
       {/* Search and Filter */}
       <div className="mb-8 space-y-4">
-        <form method="GET" className="flex gap-4">
+        <form method="GET" className="flex flex-col gap-2 sm:flex-row sm:gap-4">
           <input
             type="text"
             name="search"
