@@ -30,7 +30,9 @@ const EditorToolbar = memo(() => {
   const activeBlock = activeBlockId ? blocks.find((b) => b.id === activeBlockId) : null
   const isTextBased = activeBlock && activeBlock.type !== 'image'
 
-  const currentType = activeBlock?.type ?? 'paragraph'
+  const currentType = activeBlock && ['paragraph', 'heading', 'quote', 'list'].includes(activeBlock.type)
+    ? activeBlock.type
+    : ''
   const currentFontFamily = (activeBlock && 'fontFamily' in activeBlock.data) ? activeBlock.data.fontFamily ?? 'sans' : 'sans'
   const currentFontSize = (activeBlock && 'fontSize' in activeBlock.data) ? activeBlock.data.fontSize ?? '16px' : '16px'
   const currentFontWeight = (activeBlock && 'fontWeight' in activeBlock.data) ? activeBlock.data.fontWeight ?? 'normal' : 'normal'
@@ -38,7 +40,8 @@ const EditorToolbar = memo(() => {
 
   const handleTypeChange = useCallback(
     (type: string) => {
-      if (!activeBlockId) return
+      if (!activeBlockId || !type) return
+      if (!['paragraph', 'heading', 'quote', 'list'].includes(type)) return
       changeBlockType(activeBlockId, type as BlockType)
     },
     [activeBlockId, changeBlockType]

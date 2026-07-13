@@ -18,12 +18,6 @@ type Tab = 'upload' | 'url'
 const WIDTH_PRESETS = [25, 50, 75, 100] as const
 
 const ImageBlock = memo(({ blockId, data }: ImageBlockProps) => {
-  console.log('Rendering ImageBlock component details:', {
-    blockId,
-    url: data.url,
-    urlType: typeof data.url,
-    data
-  })
   const updateBlock = useEditorStore((s) => s.updateBlock)
   const removeBlock = useEditorStore((s) => s.removeBlock)
   const { uploadFile } = useEditorContext()
@@ -186,20 +180,7 @@ const ImageBlock = memo(({ blockId, data }: ImageBlockProps) => {
 
   // ── Empty / uploading state ───────────────────────────────────────────────────
   return (
-    <div
-      data-block-id={blockId}
-      style={{
-        background: 'yellow',
-        border: '4px solid red',
-        minHeight: '200px',
-        padding: '16px',
-        margin: '8px 0',
-        borderRadius: '8px',
-        position: 'relative',
-        zIndex: 9999,
-      }}
-    >
-      <p style={{ color: 'red', fontWeight: 'bold', marginBottom: '8px' }}>IMAGE BLOCK DEBUG</p>
+    <div data-block-id={blockId} className="group relative py-3">
       <button
         type="button"
         onClick={() => removeBlock(blockId)}
