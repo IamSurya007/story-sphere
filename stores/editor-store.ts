@@ -8,6 +8,7 @@ interface EditorState {
   blocks: Block[]
   focusBlockId: string | null
   activeBlockId: string | null
+  focusCaretPosition: 'start' | 'end'
   addBlock: (block: Block) => void
   insertBlockAfter: (id: string, block: Block) => void
   updateBlock: <Type extends BlockType>(
@@ -22,6 +23,7 @@ interface EditorState {
   setBlocks: (blocks: Block[]) => void
   setFocusBlockId: (id: string | null) => void
   setActiveBlockId: (id: string | null) => void
+  setFocusCaretPosition: (pos: 'start' | 'end') => void
   addOrUpdateBlock: (type: BlockType, data?: Partial<BlockDataMap[BlockType]>) => void
   changeBlockType: (id: string, newType: BlockType) => void
   addAIParagraph: (text: string) => void
@@ -40,12 +42,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   blocks: getInitialBlocks(),
   focusBlockId: null,
   activeBlockId: null,
+  focusCaretPosition: 'end',
 
   addBlock: (block) =>
     set((state) => ({
       blocks: [...state.blocks, block],
       focusBlockId: block.id,
       activeBlockId: block.id,
+      focusCaretPosition: 'end',
     })),
 
   insertBlockAfter: (id, block) =>
@@ -56,6 +60,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           blocks: [...state.blocks, block] as Block[],
           focusBlockId: block.id,
           activeBlockId: block.id,
+          focusCaretPosition: 'start',
         }
       }
       const updated = [...state.blocks]
@@ -64,6 +69,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         blocks: updated as Block[],
         focusBlockId: block.id,
         activeBlockId: block.id,
+        focusCaretPosition: 'start',
       }
     }),
 
@@ -101,6 +107,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         blocks: filtered.length ? filtered : getInitialBlocks(),
         focusBlockId: prevBlock?.id ?? null,
         activeBlockId: prevBlock?.id ?? null,
+        focusCaretPosition: 'end',
       }
     }),
 
@@ -122,18 +129,27 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       }
     }),
 
-  resetEditor: () => set({ blocks: getInitialBlocks(), focusBlockId: null, activeBlockId: null }),
+  resetEditor: () =>
+    set({
+      blocks: getInitialBlocks(),
+      focusBlockId: null,
+      activeBlockId: null,
+      focusCaretPosition: 'end',
+    }),
 
   setBlocks: (blocks) =>
     set({
       blocks: blocks.length ? blocks : getInitialBlocks(),
       focusBlockId: null,
       activeBlockId: null,
+      focusCaretPosition: 'end',
     }),
 
   setFocusBlockId: (id) => set({ focusBlockId: id }),
 
   setActiveBlockId: (id) => set({ activeBlockId: id }),
+
+  setFocusCaretPosition: (pos) => set({ focusCaretPosition: pos }),
 
   addOrUpdateBlock: (type, data) =>
     set((state) => {
@@ -146,6 +162,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           blocks: [...state.blocks, newBlock],
           focusBlockId: newBlock.id,
           activeBlockId: newBlock.id,
+          focusCaretPosition: 'end',
         }
       }
 
@@ -155,6 +172,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           blocks: [...state.blocks, newBlock],
           focusBlockId: newBlock.id,
           activeBlockId: newBlock.id,
+          focusCaretPosition: 'end',
         }
       }
 
@@ -172,6 +190,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           blocks: updated,
           focusBlockId: newBlock.id,
           activeBlockId: newBlock.id,
+          focusCaretPosition: 'end',
         }
       } else {
         const updated = [...state.blocks]
@@ -180,6 +199,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           blocks: updated,
           focusBlockId: newBlock.id,
           activeBlockId: newBlock.id,
+          focusCaretPosition: 'end',
         }
       }
     }),

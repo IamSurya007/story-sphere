@@ -65,6 +65,8 @@ export function useContentEditable({
   }, [value])
 
   // ─── Programmatic focus ──────────────────────────────────────────────────────
+  const focusCaretPosition = useEditorStore((s) => s.focusCaretPosition)
+
   useEffect(() => {
     if (focusBlockId !== blockId) return
     const el = divRef.current
@@ -73,12 +75,16 @@ export function useContentEditable({
     const range = document.createRange()
     const sel = window.getSelection()
     range.selectNodeContents(el)
-    range.collapse(!focusAtEnd)
+    
+    // Respect store focus direction directive
+    const collapseToStart = focusCaretPosition === 'start'
+    range.collapse(collapseToStart)
+    
     sel?.removeAllRanges()
     sel?.addRange(range)
     setFocusBlockId(null)
     setActiveBlockId(blockId)
-  }, [focusBlockId, blockId, setFocusBlockId, setActiveBlockId, focusAtEnd])
+  }, [focusBlockId, blockId, setFocusBlockId, setActiveBlockId, focusCaretPosition])
 
   // ─── Helpers ─────────────────────────────────────────────────────────────────
   const focusBlock = useCallback(
@@ -155,7 +161,40 @@ export function useContentEditable({
         if (onEnter) {
           onEnter()
         } else {
-          insertBlockAfter(blockId, createBlock('paragraph'))
+          const el = divRef.current
+          if (el) {
+            const sel = window.getSelection()
+            if (sel && sel.rangeCount > 0) {
+              const range = sel.getRangeAt(0)
+              
+              // 1. Get pre-caret HTML
+              const preRange = range.cloneRange()
+              preRange.selectNodeContents(el)
+              preRange.setEnd(range.startContainer, range.startOffset)
+              const containerLeft = document.createElement('div')
+              containerLeft.appendChild(preRange.cloneContents())
+              const leftHTML = containerLeft.innerHTML
+              
+              // 2. Get post-caret HTML
+              const postRange = range.cloneRange()
+              postRange.selectNodeContents(el)
+              postRange.setStart(range.endContainer, range.endOffset)
+              const containerRight = document.createElement('div')
+              containerRight.appendChild(postRange.cloneContents())
+              const rightHTML = containerRight.innerHTML
+              
+              // 3. Update current block with the left portion
+              onChange(leftHTML)
+              
+              // 4. Insert new paragraph block with the right portion
+              const newBlock = createBlock('paragraph', { text: rightHTML })
+              insertBlockAfter(blockId, newBlock)
+            } else {
+              insertBlockAfter(blockId, createBlock('paragraph'))
+            }
+          } else {
+            insertBlockAfter(blockId, createBlock('paragraph'))
+          }
         }
         return
       }
