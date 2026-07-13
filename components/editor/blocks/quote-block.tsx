@@ -2,7 +2,7 @@
 
 import { memo, useCallback } from 'react'
 import type { ChangeEvent } from 'react'
-import type { QuoteBlockData } from '@/lib/editor/types'
+import { getStyleClasses, type QuoteBlockData } from '@/lib/editor/types'
 import { useEditorStore } from '@/stores/editor-store'
 import { useContentEditable } from '../hooks/use-content-editable'
 
@@ -26,7 +26,7 @@ const QuoteBlock = memo(({ blockId, data }: QuoteBlockProps) => {
     [blockId, updateBlock]
   )
 
-  const { callbackRef, handleInput, handleKeyDown } = useContentEditable({
+  const { callbackRef, handleInput, handleKeyDown, handleFocus, handlePaste } = useContentEditable({
     blockId,
     value: data.text,
     onChange: handleChange,
@@ -44,12 +44,15 @@ const QuoteBlock = memo(({ blockId, data }: QuoteBlockProps) => {
           suppressContentEditableWarning
           onInput={handleInput}
           onKeyDown={handleKeyDown}
+          onFocus={handleFocus}
+          onPaste={handlePaste}
           data-placeholder="Write a quote..."
-          className="
-            relative min-h-[1.5em] w-full text-lg italic leading-relaxed text-gray-700
-            outline-none empty:before:text-gray-300 empty:before:not-italic
-            empty:before:content-[attr(data-placeholder)]
-          "
+          className={`
+            relative min-h-[1.5em] w-full italic leading-relaxed text-gray-700 outline-none
+            focus:empty:before:text-gray-300 focus:empty:before:not-italic
+            focus:empty:before:content-[attr(data-placeholder)]
+            ${getStyleClasses(data, 'text-lg', 'font-normal')}
+          `}
         />
         <input
           className="mt-3 w-full border-none bg-transparent text-sm text-gray-400 placeholder:text-gray-300 outline-none"

@@ -6,10 +6,12 @@ import {
   useRef,
   useEffect,
   type KeyboardEvent,
+  type ClipboardEvent,
 } from 'react'
 import type { ListBlockData } from '@/lib/editor/types'
 import { useEditorStore } from '@/stores/editor-store'
-import { createBlock } from '@/lib/editor/types'
+import { createBlock, getStyleClasses } from '@/lib/editor/types'
+import { sanitizeHTML } from '@/lib/utils'
 
 interface ListBlockProps {
   blockId: string
@@ -20,6 +22,7 @@ const ListBlock = memo(({ blockId, data }: ListBlockProps) => {
   const updateBlock = useEditorStore((s) => s.updateBlock)
   const insertBlockAfter = useEditorStore((s) => s.insertBlockAfter)
   const removeBlockAndFocusPrev = useEditorStore((s) => s.removeBlockAndFocusPrev)
+  const setActiveBlockId = useEditorStore((s) => s.setActiveBlockId)
 
   // Refs array for each list item
   const itemRefs = useRef<(HTMLDivElement | null)[]>([])
@@ -33,22 +36,19 @@ const ListBlock = memo(({ blockId, data }: ListBlockProps) => {
   useEffect(() => {
     data.items.forEach((item, i) => {
       const el = itemRefs.current[i]
-      if (el && el.innerText !== item) {
-        el.innerText = item
+      if (el && el.innerHTML !== item) {
+        el.innerHTML = item
       }
     })
   }, [data.items])
 
-  const handleItemInput = useCallback(
-    (index: number) => {
-      const el = itemRefs.current[index]
-      if (!el) return
-      const updated = [...data.items]
-      updated[index] = el.innerText
-      updateBlock(blockId, { items: updated })
-    },
-    [blockId, data.items, updateBlock]
-  )
+  const handleItemInput = (index: number) => {
+    const el = itemRefs.current[index]
+    if (!el) return
+    const updated = [...data.items]
+    updated[index] = el.innerHTML
+    updateBlock(blockId, { items: updated })
+  }
 
   const focusItem = useCallback((index: number, atEnd = true) => {
     const el = itemRefs.current[index]
@@ -60,6 +60,22 @@ const ListBlock = memo(({ blockId, data }: ListBlockProps) => {
     range.collapse(!atEnd)
     sel?.removeAllRanges()
     sel?.addRange(range)
+  }, [])
+
+  const handleFocus = useCallback(() => {
+    setActiveBlockId(blockId)
+  }, [blockId, setActiveBlockId])
+
+  const handlePaste = useCallback((e: ClipboardEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    const html = e.clipboardData.getData('text/html')
+    if (html) {
+      const clean = sanitizeHTML(html)
+      document.execCommand('insertHTML', false, clean)
+    } else {
+      const text = e.clipboardData.getData('text/plain')
+      document.execCommand('insertText', false, text)
+    }
   }, [])
 
   const handleItemKeyDown = useCallback(
@@ -136,12 +152,14 @@ const ListBlock = memo(({ blockId, data }: ListBlockProps) => {
               suppressContentEditableWarning
               onInput={() => handleItemInput(index)}
               onKeyDown={(e) => handleItemKeyDown(e, index)}
+              onFocus={handleFocus}
+              onPaste={handlePaste}
               data-placeholder="List item"
-              className="
-                min-h-[1.5em] flex-1 text-lg leading-relaxed text-gray-800
-                outline-none empty:before:text-gray-300
-                empty:before:content-[attr(data-placeholder)]
-              "
+              className={`
+                min-h-[1.5em] flex-1 leading-relaxed text-gray-800 outline-none
+                focus:empty:before:text-gray-300 focus:empty:before:content-[attr(data-placeholder)]
+                ${getStyleClasses(data, 'text-lg', 'font-normal')}
+              `}
             />
           </li>
         ))}

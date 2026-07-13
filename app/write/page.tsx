@@ -1,7 +1,12 @@
 import { redirect } from 'next/navigation'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { WriteStoryForm } from '@/components/write-story-form'
+import dynamic from 'next/dynamic'
+
+const WriteStoryForm = dynamic(
+  () => import('@/components/write-story-form'),
+  { ssr: false }
+)
 
 export default async function WritePage() {
   const session = await getServerSession(authOptions)

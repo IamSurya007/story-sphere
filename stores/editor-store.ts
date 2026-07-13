@@ -7,6 +7,7 @@ import { createBlock, getInitialBlocks } from '@/lib/editor/types'
 interface EditorState {
   blocks: Block[]
   focusBlockId: string | null
+  activeBlockId: string | null
   addBlock: (block: Block) => void
   insertBlockAfter: (id: string, block: Block) => void
   updateBlock: <Type extends BlockType>(
@@ -20,6 +21,9 @@ interface EditorState {
   resetEditor: () => void
   setBlocks: (blocks: Block[]) => void
   setFocusBlockId: (id: string | null) => void
+  setActiveBlockId: (id: string | null) => void
+  addOrUpdateBlock: (type: BlockType, data?: Partial<BlockDataMap[BlockType]>) => void
+  changeBlockType: (id: string, newType: BlockType) => void
   addAIParagraph: (text: string) => void
   rewriteBlock: (id: string, text: string) => void
   expandBlock: (id: string) => void
@@ -35,22 +39,32 @@ const swapBlocks = (list: Block[], sourceIndex: number, targetIndex: number) => 
 export const useEditorStore = create<EditorState>((set, get) => ({
   blocks: getInitialBlocks(),
   focusBlockId: null,
+  activeBlockId: null,
 
   addBlock: (block) =>
     set((state) => ({
       blocks: [...state.blocks, block],
       focusBlockId: block.id,
+      activeBlockId: block.id,
     })),
 
   insertBlockAfter: (id, block) =>
     set((state) => {
       const index = state.blocks.findIndex((b) => b.id === id)
       if (index === -1) {
-        return { blocks: [...state.blocks, block] as Block[], focusBlockId: block.id }
+        return {
+          blocks: [...state.blocks, block] as Block[],
+          focusBlockId: block.id,
+          activeBlockId: block.id,
+        }
       }
       const updated = [...state.blocks]
       updated.splice(index + 1, 0, block)
-      return { blocks: updated as Block[], focusBlockId: block.id }
+      return {
+        blocks: updated as Block[],
+        focusBlockId: block.id,
+        activeBlockId: block.id,
+      }
     }),
 
   updateBlock: (id, data) =>
@@ -69,9 +83,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     })),
 
   removeBlock: (id) =>
-    set((state) => ({
-      blocks: state.blocks.filter((block) => block.id !== id) as Block[],
-    })),
+    set((state) => {
+      const updated = state.blocks.filter((block) => block.id !== id) as Block[]
+      const activeId = state.activeBlockId === id ? (updated[0]?.id ?? null) : state.activeBlockId
+      return {
+        blocks: updated,
+        activeBlockId: activeId,
+      }
+    }),
 
   removeBlockAndFocusPrev: (id) =>
     set((state) => {
@@ -81,6 +100,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return {
         blocks: filtered.length ? filtered : getInitialBlocks(),
         focusBlockId: prevBlock?.id ?? null,
+        activeBlockId: prevBlock?.id ?? null,
       }
     }),
 
@@ -102,15 +122,67 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       }
     }),
 
-  resetEditor: () => set({ blocks: getInitialBlocks(), focusBlockId: null }),
+  resetEditor: () => set({ blocks: getInitialBlocks(), focusBlockId: null, activeBlockId: null }),
 
   setBlocks: (blocks) =>
     set({
       blocks: blocks.length ? blocks : getInitialBlocks(),
       focusBlockId: null,
+      activeBlockId: null,
     }),
 
   setFocusBlockId: (id) => set({ focusBlockId: id }),
+
+  setActiveBlockId: (id) => set({ activeBlockId: id }),
+
+  addOrUpdateBlock: (type, data) =>
+    set((state) => {
+      const activeId = state.activeBlockId
+      const newBlock = createBlock(type, data as any)
+      console.log('addOrUpdateBlock in store called:', { type, activeId, newBlock })
+
+      if (!activeId) {
+        return {
+          blocks: [...state.blocks, newBlock],
+          focusBlockId: newBlock.id,
+          activeBlockId: newBlock.id,
+        }
+      }
+
+      const index = state.blocks.findIndex((b) => b.id === activeId)
+      if (index === -1) {
+        return {
+          blocks: [...state.blocks, newBlock],
+          focusBlockId: newBlock.id,
+          activeBlockId: newBlock.id,
+        }
+      }
+
+      const activeBlock = state.blocks[index]
+      const isEmptyText =
+        ('text' in activeBlock.data && !activeBlock.data.text?.trim()) ||
+        (activeBlock.type === 'list' &&
+          activeBlock.data.items.length === 1 &&
+          !activeBlock.data.items[0]?.trim())
+
+      if (isEmptyText && activeBlock.type !== 'image') {
+        const updated = [...state.blocks]
+        updated[index] = newBlock
+        return {
+          blocks: updated,
+          focusBlockId: newBlock.id,
+          activeBlockId: newBlock.id,
+        }
+      } else {
+        const updated = [...state.blocks]
+        updated.splice(index + 1, 0, newBlock)
+        return {
+          blocks: updated,
+          focusBlockId: newBlock.id,
+          activeBlockId: newBlock.id,
+        }
+      }
+    }),
 
   addAIParagraph: (text) => {
     if (!text?.trim()) return
@@ -171,4 +243,51 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       } as Partial<BlockDataMap['heading']>)
     }
   },
+
+  changeBlockType: (id, newType) =>
+    set((state) => {
+      const index = state.blocks.findIndex((b) => b.id === id)
+      if (index === -1) return state
+      const oldBlock = state.blocks[index]
+
+      let text = ''
+      if ('text' in oldBlock.data) {
+        text = oldBlock.data.text
+      } else if ('items' in oldBlock.data) {
+        text = oldBlock.data.items.join('\n')
+      }
+
+      // Preserve style properties if they exist
+      const styles = {
+        fontFamily: (oldBlock.data as any).fontFamily,
+        fontSize: (oldBlock.data as any).fontSize,
+        fontWeight: (oldBlock.data as any).fontWeight,
+        textAlign: (oldBlock.data as any).textAlign,
+      }
+
+      let newData: any = { text, ...styles }
+      if (newType === 'heading') {
+        newData = { text, level: 2, ...styles }
+      } else if (newType === 'list') {
+        newData = { items: text.split('\n').filter(Boolean), ...styles }
+        if (!newData.items.length) newData.items = ['']
+      } else if (newType === 'quote') {
+        newData = { text, cite: '', ...styles }
+      } else if (newType === 'image') {
+        newData = { url: '', caption: '', widthPercent: 100 }
+      }
+
+      const newBlock = {
+        id,
+        type: newType,
+        data: newData,
+      } as Block
+
+      const updated = [...state.blocks]
+      updated[index] = newBlock
+
+      return {
+        blocks: updated,
+      }
+    }),
 }))

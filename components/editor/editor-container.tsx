@@ -34,13 +34,18 @@ function EditorContainerInner({
   const loadedForRef = useRef<Block[] | undefined | null>(null)
 
   useEffect(() => {
+    console.log('EditorContainerInner initialBlocks sync effect run', { initialBlocks, loadedForRef: loadedForRef.current })
     if (loadedForRef.current === initialBlocks) return
     loadedForRef.current = initialBlocks
     setBlocks(initialBlocks?.length ? initialBlocks : getInitialBlocks())
   }, [initialBlocks, setBlocks])
 
   useEffect(() => {
-    return () => { resetEditor() }
+    console.log('EditorContainerInner mounted')
+    return () => {
+      console.log('EditorContainerInner unmounting, calling resetEditor')
+      resetEditor()
+    }
   }, [resetEditor])
 
   const renderBlock = useCallback(

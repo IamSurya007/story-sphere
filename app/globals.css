@@ -10,6 +10,12 @@ body {
   .text-balance {
     text-wrap: balance;
   }
+  .font-playfair {
+    font-family: var(--font-playfair), Georgia, serif;
+  }
+  .font-outfit {
+    font-family: var(--font-outfit), sans-serif;
+  }
 }
 
 /* Custom scrollbar */

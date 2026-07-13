@@ -22,7 +22,7 @@ interface WriteStoryFormProps {
   story?: Story
 }
 
-export function WriteStoryForm({ story }: WriteStoryFormProps) {
+export default function WriteStoryForm({ story }: WriteStoryFormProps) {
   const router = useRouter()
 
   const [title, setTitle] = useState(story?.title || '')

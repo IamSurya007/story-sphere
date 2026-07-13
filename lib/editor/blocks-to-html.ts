@@ -1,15 +1,38 @@
-import type { Block } from './types'
-
-const escapeHtml = (value: string) =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
+import type { Block, TextStyleData } from './types'
 
 const escapeAttribute = (value: string) =>
   value.replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+
+const getTextStyle = (data: TextStyleData) => {
+  const styles: string[] = []
+  if (data.fontFamily) {
+    const familyMap = {
+      sans: "font-family: var(--font-inter), system-ui, sans-serif",
+      serif: "font-family: Georgia, Cambria, serif",
+      mono: "font-family: monospace",
+      playfair: "font-family: var(--font-playfair), Georgia, serif",
+      outfit: "font-family: var(--font-outfit), sans-serif",
+    }
+    styles.push(familyMap[data.fontFamily] || "font-family: var(--font-inter), system-ui, sans-serif")
+  }
+  if (data.fontSize) {
+    styles.push(`font-size: ${data.fontSize}`)
+  }
+  if (data.fontWeight) {
+    const weightMap = {
+      normal: '400',
+      medium: '500',
+      semibold: '600',
+      bold: '700',
+      extrabold: '800',
+    }
+    styles.push(`font-weight: ${weightMap[data.fontWeight] || '400'}`)
+  }
+  if (data.textAlign) {
+    styles.push(`text-align: ${data.textAlign}`)
+  }
+  return styles.length ? ` style="${styles.join('; ')}"` : ''
+}
 
 export const blocksToHTML = (blocks: Block[]): string => {
   if (!blocks.length) {
@@ -20,20 +43,20 @@ export const blocksToHTML = (blocks: Block[]): string => {
     .map((block) => {
       switch (block.type) {
         case 'paragraph': {
-          const text = escapeHtml(block.data.text || '')
-          return text ? `<p>${text}</p>` : ''
+          const text = block.data.text || ''
+          return text ? `<p${getTextStyle(block.data)}>${text}</p>` : ''
         }
         case 'heading': {
-          const text = escapeHtml(block.data.text || '')
+          const text = block.data.text || ''
           if (!text) return ''
           const tag = block.data.level === 3 ? 'h3' : 'h2'
-          return `<${tag}>${text}</${tag}>`
+          return `<${tag}${getTextStyle(block.data)}>${text}</${tag}>`
         }
         case 'image': {
           if (!block.data.url) return ''
           const src = escapeAttribute(block.data.url)
           const caption = block.data.caption
-            ? `<figcaption>${escapeHtml(block.data.caption)}</figcaption>`
+            ? `<figcaption>${block.data.caption}</figcaption>`
             : ''
           const widthStyle = block.data.widthPercent
             ? ` style="width:${block.data.widthPercent}%"`
@@ -41,19 +64,19 @@ export const blocksToHTML = (blocks: Block[]): string => {
           return `<figure${widthStyle}><img src="${src}" alt="" loading="lazy" />${caption}</figure>`
         }
         case 'quote': {
-          const text = escapeHtml(block.data.text || '')
+          const text = block.data.text || ''
           const cite = block.data.cite
-            ? `<cite>${escapeHtml(block.data.cite)}</cite>`
+            ? `<cite>${block.data.cite}</cite>`
             : ''
-          return text ? `<blockquote>${text}${cite}</blockquote>` : ''
+          return text ? `<blockquote${getTextStyle(block.data)}>${text}${cite}</blockquote>` : ''
         }
         case 'list': {
           const items = (block.data.items || [])
             .map((item) => item.trim())
             .filter(Boolean)
-            .map((item) => `<li>${escapeHtml(item)}</li>`)
+            .map((item) => `<li>${item}</li>`)
             .join('')
-          return items ? `<ul>${items}</ul>` : ''
+          return items ? `<ul${getTextStyle(block.data)}>${items}</ul>` : ''
         }
         default:
           return ''

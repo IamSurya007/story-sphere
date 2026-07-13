@@ -18,6 +18,12 @@ type Tab = 'upload' | 'url'
 const WIDTH_PRESETS = [25, 50, 75, 100] as const
 
 const ImageBlock = memo(({ blockId, data }: ImageBlockProps) => {
+  console.log('Rendering ImageBlock component details:', {
+    blockId,
+    url: data.url,
+    urlType: typeof data.url,
+    data
+  })
   const updateBlock = useEditorStore((s) => s.updateBlock)
   const removeBlock = useEditorStore((s) => s.removeBlock)
   const { uploadFile } = useEditorContext()
@@ -180,16 +186,29 @@ const ImageBlock = memo(({ blockId, data }: ImageBlockProps) => {
 
   // ── Empty / uploading state ───────────────────────────────────────────────────
   return (
-    <div data-block-id={blockId} className="group relative py-3">
+    <div
+      data-block-id={blockId}
+      style={{
+        background: 'yellow',
+        border: '4px solid red',
+        minHeight: '200px',
+        padding: '16px',
+        margin: '8px 0',
+        borderRadius: '8px',
+        position: 'relative',
+        zIndex: 9999,
+      }}
+    >
+      <p style={{ color: 'red', fontWeight: 'bold', marginBottom: '8px' }}>IMAGE BLOCK DEBUG</p>
       <button
         type="button"
         onClick={() => removeBlock(blockId)}
-        className="absolute -right-2 -top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-gray-400 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-red-50 hover:text-red-500"
+        className="absolute -right-2 -top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-gray-400 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-red-50 hover:text-red-500 shadow-sm"
       >
         <X size={12} />
       </button>
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200">
+      <div className="overflow-hidden rounded-2xl border border-gray-200 shadow-sm bg-white">
         {/* Tabs */}
         <div className="flex border-b border-gray-100 bg-gray-50">
           {(['upload', 'url'] as Tab[]).map((t) => (

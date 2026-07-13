@@ -5,10 +5,13 @@ import {
   useEffect,
   useCallback,
   type KeyboardEvent,
+  type FocusEvent,
+  type ClipboardEvent,
   type RefCallback,
 } from 'react'
 import { useEditorStore } from '@/stores/editor-store'
 import { createBlock } from '@/lib/editor/types'
+import { sanitizeHTML } from '@/lib/utils'
 
 interface UseContentEditableOptions {
   blockId: string
@@ -21,12 +24,6 @@ interface UseContentEditableOptions {
 
 /**
  * Shared hook for all contenteditable blocks.
- * Handles:
- *  - two-way sync between store text and DOM (via callback ref for initial value)
- *  - Enter  → insert new paragraph block after this one
- *  - Backspace on empty block → remove block and focus previous
- *  - ArrowUp/Down at edges → move focus to adjacent block
- *  - Programmatic focus via focusBlockId in store
  */
 export function useContentEditable({
   blockId,
@@ -43,32 +40,27 @@ export function useContentEditable({
   const setFocusBlockId = useEditorStore((s) => s.setFocusBlockId)
   const insertBlockAfter = useEditorStore((s) => s.insertBlockAfter)
   const removeBlockAndFocusPrev = useEditorStore((s) => s.removeBlockAndFocusPrev)
+  const setActiveBlockId = useEditorStore((s) => s.setActiveBlockId)
 
   // ─── Callback ref: sets initial text the moment the div mounts ──────────────
-  // This is the fix for Bug 3: useEffect runs after paint, but a callback ref
-  // fires synchronously when the element is inserted into the DOM, guaranteeing
-  // the initial value is always visible even on the very first render.
   const callbackRef = useCallback<RefCallback<HTMLDivElement>>(
     (el) => {
       divRef.current = el
-      if (el && el.innerText !== value) {
-        el.innerText = value
+      if (el && el.innerHTML !== value) {
+        el.innerHTML = value
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [] // only run once on mount — subsequent updates handled by the effect below
+    [] // only run once on mount
   )
 
   // ─── Sync store → DOM on subsequent value changes ────────────────────────────
-  // Skips the update if the div is currently focused (user is typing),
-  // to avoid clobbering the cursor position.
   useEffect(() => {
     const el = divRef.current
     if (!el) return
-    // Don't overwrite while the user is typing in this exact element
     if (document.activeElement === el) return
-    if (el.innerText !== value) {
-      el.innerText = value
+    if (el.innerHTML !== value) {
+      el.innerHTML = value
     }
   }, [value])
 
@@ -81,11 +73,12 @@ export function useContentEditable({
     const range = document.createRange()
     const sel = window.getSelection()
     range.selectNodeContents(el)
-    range.collapse(!focusAtEnd) // false = end, true = start
+    range.collapse(!focusAtEnd)
     sel?.removeAllRanges()
     sel?.addRange(range)
     setFocusBlockId(null)
-  }, [focusBlockId, blockId, setFocusBlockId, focusAtEnd])
+    setActiveBlockId(blockId)
+  }, [focusBlockId, blockId, setFocusBlockId, setActiveBlockId, focusAtEnd])
 
   // ─── Helpers ─────────────────────────────────────────────────────────────────
   const focusBlock = useCallback(
@@ -104,8 +97,9 @@ export function useContentEditable({
       range.collapse(!atEnd)
       sel?.removeAllRanges()
       sel?.addRange(range)
+      setActiveBlockId(id)
     },
-    [setFocusBlockId]
+    [setFocusBlockId, setActiveBlockId]
   )
 
   const isCaretAtTop = () => {
@@ -132,8 +126,26 @@ export function useContentEditable({
   const handleInput = useCallback(() => {
     const el = divRef.current
     if (!el) return
-    onChange(el.innerText)
+    onChange(el.innerHTML)
   }, [onChange])
+
+  // ─── Focus handler ───────────────────────────────────────────────────────────
+  const handleFocus = useCallback((e: FocusEvent<HTMLDivElement>) => {
+    setActiveBlockId(blockId)
+  }, [blockId, setActiveBlockId])
+
+  // ─── Paste handler ───────────────────────────────────────────────────────────
+  const handlePaste = useCallback((e: ClipboardEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    const html = e.clipboardData.getData('text/html')
+    if (html) {
+      const clean = sanitizeHTML(html)
+      document.execCommand('insertHTML', false, clean)
+    } else {
+      const text = e.clipboardData.getData('text/plain')
+      document.execCommand('insertText', false, text)
+    }
+  }, [])
 
   // ─── Keyboard handler ─────────────────────────────────────────────────────────
   const handleKeyDown = useCallback(
@@ -190,5 +202,5 @@ export function useContentEditable({
     ]
   )
 
-  return { callbackRef, handleInput, handleKeyDown }
+  return { callbackRef, handleInput, handleKeyDown, handleFocus, handlePaste }
 }
