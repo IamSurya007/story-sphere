@@ -12,11 +12,7 @@ const outfit = Outfit({ subsets: ['latin'], variable: '--font-outfit' })
 export const metadata: Metadata = {
   title: 'StorySphere - Write and share serial stories',
   description: 'Draft stories chapter by chapter, publish when ready, and find readers.',
-  icons:{
-    icon: '/icon.png',
-    shortcut: "/icon.png",
-    apple: "/icon.png"
-  }
+  // Icons come from app/icon.svg, app/favicon.ico and app/apple-icon.png
 }
 
 export default function RootLayout({
