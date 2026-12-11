@@ -55,12 +55,12 @@ const ImageBlock = memo(({ blockId, data }: ImageBlockProps) => {
   // ── Upload a file directly ────────────────────────────────────────────────────
   const handleFile = useCallback(
     async (file: File) => {
-      if (!file.type.startsWith('image/')) {
-        setUploadError('Please select an image file.')
+      if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+        setUploadError('Please choose a JPEG, PNG, WebP or GIF image.')
         return
       }
-      if (file.size > 5 * 1024 * 1024) {
-        setUploadError('Image must be smaller than 5 MB.')
+      if (file.size > 4 * 1024 * 1024) {
+        setUploadError('Image must be smaller than 4 MB.')
         return
       }
       setUploading(true)
@@ -233,7 +233,7 @@ const ImageBlock = memo(({ blockId, data }: ImageBlockProps) => {
                 {uploading ? 'Uploading…' : dragging ? 'Drop to upload' : 'Click to upload or drag & drop'}
               </p>
               {!uploading && (
-                <p className="mt-0.5 text-xs text-gray-400">PNG, JPG, GIF, WebP · max 5 MB</p>
+                <p className="mt-0.5 text-xs text-gray-400">PNG, JPG, GIF, WebP · max 4 MB</p>
               )}
             </div>
             {uploadError && <p className="text-xs text-red-500">{uploadError}</p>}

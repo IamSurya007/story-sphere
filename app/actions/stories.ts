@@ -162,6 +162,8 @@ export async function deleteStory(storyId: string) {
   }
 }
 
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+
 export async function uploadStoryImage(formData: FormData) {
   try {
     const session = await getServerSession(authOptions)
@@ -174,14 +176,14 @@ export async function uploadStoryImage(formData: FormData) {
       return { error: 'No file provided' }
     }
 
-    // Validate file type
-    if (!file.type.startsWith('image/')) {
-      return { error: 'File must be an image' }
+    // Only plain raster images: SVG can carry scripts
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      return { error: 'Images must be JPEG, PNG, WebP or GIF' }
     }
 
-    // Validate file size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      return { error: 'File size must be less than 5MB' }
+    // Max 4MB (Vercel rejects request bodies over 4.5MB)
+    if (file.size > 4 * 1024 * 1024) {
+      return { error: 'Images must be smaller than 4MB' }
     }
 
     const imageUrl = await uploadImageToS3(file, session.user.id)

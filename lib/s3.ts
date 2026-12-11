@@ -45,7 +45,8 @@ export async function uploadImageToS3(
   const s3Client = getS3Client()
   const BUCKET_NAME = process.env.AWS_S3_BUCKET_NAME!
 
-  const fileExtension = file.name.split('.').pop()
+  // Name the file by its type, not by whatever the uploaded name claims
+  const fileExtension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }[file.type] ?? 'bin'
   const fileName = `${userId}/${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExtension}`
   
   const buffer = Buffer.from(await file.arrayBuffer())
