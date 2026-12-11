@@ -1,6 +1,7 @@
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/db'
+import { isChapterLive } from '@/lib/stories'
 
 /**
  * Loads a story for reading, with the chapters this viewer may see:
@@ -26,7 +27,7 @@ export async function getReadableStory(storyId: string) {
   const isOwner = session?.user?.id === story.userId
   if (!isOwner && story.visibility !== 'PUBLIC') return null
 
-  const chapters = isOwner ? story.chapters : story.chapters.filter((c) => c.publishedAt)
+  const chapters = isOwner ? story.chapters : story.chapters.filter((c) => isChapterLive(c))
   if (!isOwner && chapters.length === 0) return null
 
   // Never reveal who wrote an anonymous story to other readers

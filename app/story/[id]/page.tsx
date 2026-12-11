@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { formatDistanceToNow } from 'date-fns'
 import { BookOpen } from 'lucide-react'
 import { getReadableStory } from '@/lib/story-access'
-import { languageLabel, ratingLabel, statusLabel } from '@/lib/stories'
+import { chapterState, isChapterLive, languageLabel, ratingLabel, statusLabel } from '@/lib/stories'
 
 export default async function StoryDetailPage({ params }: { params: { id: string } }) {
   const readable = await getReadableStory(params.id)
@@ -14,9 +14,10 @@ export default async function StoryDetailPage({ params }: { params: { id: string
   const { story, chapters, author, isOwner } = readable
 
   const firstChapter = chapters[0]
-  const publishedCount = chapters.filter((c) => c.publishedAt).length
+  const publishedCount = chapters.filter((c) => isChapterLive(c)).length
+  // Only chapters already live count as an update (owners also see scheduled ones)
   const lastUpdate = chapters.reduce<Date>(
-    (latest, c) => (c.publishedAt && c.publishedAt > latest ? c.publishedAt : latest),
+    (latest, c) => (isChapterLive(c) && c.publishedAt! > latest ? c.publishedAt! : latest),
     story.createdAt,
   )
 
@@ -146,9 +147,13 @@ export default async function StoryDetailPage({ params }: { params: { id: string
                   >
                     <span className="w-6 text-right text-sm tabular-nums text-primary-400">{index + 1}</span>
                     <span className="min-w-0 flex-1 truncate text-primary-900">{chapter.title}</span>
-                    {chapter.publishedAt ? (
+                    {chapterState(chapter) === 'published' ? (
                       <span className="whitespace-nowrap text-xs text-primary-400">
-                        {formatDistanceToNow(chapter.publishedAt, { addSuffix: true })}
+                        {formatDistanceToNow(chapter.publishedAt!, { addSuffix: true })}
+                      </span>
+                    ) : chapterState(chapter) === 'scheduled' ? (
+                      <span className="whitespace-nowrap rounded bg-sky-50 px-2 py-0.5 text-xs text-sky-700">
+                        Scheduled · {formatDistanceToNow(chapter.publishedAt!, { addSuffix: true })}
                       </span>
                     ) : (
                       <span className="rounded bg-amber-50 px-2 py-0.5 text-xs text-amber-700">Draft</span>

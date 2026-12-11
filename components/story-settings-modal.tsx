@@ -56,7 +56,7 @@ export function StorySettingsModal({
         <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
           <div>
             <h3 className="text-lg font-bold text-gray-900">Story settings</h3>
-            <p className="text-xs text-gray-500">How readers find and see your story. Saved when you click Update.</p>
+            <p className="text-xs text-gray-500">How readers find and see your story. Changes save automatically.</p>
           </div>
           <button
             type="button"

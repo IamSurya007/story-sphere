@@ -3,15 +3,28 @@ import type { ContentRating, Prisma, StoryStatus } from '@prisma/client'
 // Client-safe helpers and constants. HTML sanitizing lives in
 // lib/sanitize-story-html.ts so it stays out of client bundles.
 
-// A story is listed publicly once it is PUBLIC and has a published chapter.
-export const publicStoryWhere = {
-  visibility: 'PUBLIC',
-  chapters: { some: { publishedAt: { not: null } } },
-} satisfies Prisma.StoryWhereInput
+// A chapter is live once its publish time has passed. A future publishedAt
+// means "scheduled": it goes live by itself, with no background job, because
+// every reader query compares against the current time.
+export const publishedChapterWhere = (): Prisma.ChapterWhereInput => ({
+  publishedAt: { lte: new Date() },
+})
 
-export const publishedChapterWhere = {
-  publishedAt: { not: null },
-} satisfies Prisma.ChapterWhereInput
+// A story is listed publicly once it is PUBLIC and has a live chapter.
+export const publicStoryWhere = (): Prisma.StoryWhereInput => ({
+  visibility: 'PUBLIC',
+  chapters: { some: publishedChapterWhere() },
+})
+
+export type ChapterState = 'draft' | 'scheduled' | 'published'
+
+export function chapterState(chapter: { publishedAt: Date | string | null }, now = new Date()): ChapterState {
+  if (!chapter.publishedAt) return 'draft'
+  return new Date(chapter.publishedAt) > now ? 'scheduled' : 'published'
+}
+
+export const isChapterLive = (chapter: { publishedAt: Date | string | null }, now = new Date()) =>
+  chapterState(chapter, now) === 'published'
 
 // ── Story metadata options ──────────────────────────────────────────────────
 

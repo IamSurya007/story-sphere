@@ -17,11 +17,19 @@ interface FindReplaceModalProps {
   onReplace: (changes: { id: string; content: string }[], summary: string) => Promise<void>
   onJumpToChapter: (chapterId: string) => void
   onClose: () => void
+  /** Text to search for when the dialog opens */
+  initialTerm?: string
 }
 
 /** Find (and replace) across all chapters of the story. */
-export function FindReplaceModal({ getChapters, onReplace, onJumpToChapter, onClose }: FindReplaceModalProps) {
-  const [term, setTerm] = useState('')
+export function FindReplaceModal({
+  getChapters,
+  onReplace,
+  onJumpToChapter,
+  onClose,
+  initialTerm = '',
+}: FindReplaceModalProps) {
+  const [term, setTerm] = useState(initialTerm)
   const [replacement, setReplacement] = useState('')
   const [opts, setOpts] = useState<FindOptions>({ caseSensitive: false, wholeWord: true })
   const [chapters, setChapters] = useState<ChapterText[]>(() => getChapters())

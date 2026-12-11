@@ -196,3 +196,45 @@ export async function uploadStoryImage(formData: FormData) {
 }
 
 
+
+// Action: Autosave the story's details from the editor. Visibility is left
+// out on purpose: going public stays a deliberate click on Update.
+const autosaveSchema = z.object({
+  title: z.string().trim().max(200, 'Title is too long'),
+  tags: z.array(z.string().trim().min(1).max(50)).max(20, 'Up to 20 tags'),
+})
+
+export async function autosaveStoryDetails(
+  storyId: string,
+  details: { title: string; tags: string[]; meta?: unknown },
+) {
+  try {
+    const session = await getServerSession(authOptions)
+    if (!session?.user?.id) return { error: 'Unauthorized' }
+
+    const existing = await prisma.story.findUnique({ where: { id: storyId }, select: { userId: true } })
+    if (!existing || existing.userId !== session.user.id) return { error: 'Unauthorized' }
+
+    const { title, tags } = autosaveSchema.parse({ title: details.title, tags: details.tags })
+    const fd = new FormData()
+    if (details.meta) fd.append('meta', JSON.stringify(details.meta))
+    const meta = readStoryMeta(fd)
+
+    await prisma.story.update({
+      where: { id: storyId },
+      data: {
+        // An empty title while typing keeps the last one instead of failing
+        ...(title ? { title } : {}),
+        tags,
+        ...(meta ?? {}),
+      },
+    })
+
+    revalidatePath('/me')
+    revalidatePath(`/story/${storyId}`, 'layout')
+    return { success: true }
+  } catch (error) {
+    if (error instanceof z.ZodError) return { error: error.errors[0].message }
+    return { error: 'Failed to autosave story details' }
+  }
+}

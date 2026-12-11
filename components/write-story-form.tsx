@@ -4,12 +4,14 @@ import {
   useState,
   useCallback,
   useEffect,
+  useRef,
   type FormEvent,
   type KeyboardEvent,
 } from 'react'
 import { useRouter } from 'next/navigation'
 import { useEditorStore } from '@/stores/editor-store'
-import { createStory, updateStory, uploadStoryImage } from '@/app/actions/stories'
+import { createStory, updateStory,
+  autosaveStoryDetails, uploadStoryImage } from '@/app/actions/stories'
 import {
   addChapter,
   updateChapter,
@@ -18,12 +20,17 @@ import {
   getChapterRevisions,
   restoreChapterRevision,
   setChapterPublished,
+  scheduleChapter,
 } from '@/app/actions/chapters'
 import { StorySettingsModal, type StoryMeta } from '@/components/story-settings-modal'
 import { ChapterProgress } from '@/components/editor/chapter-progress'
 import { AuthorNoteEditor } from '@/components/editor/author-note-editor'
 import { StoryBiblePanel } from '@/components/editor/story-bible-panel'
 import { FindReplaceModal } from '@/components/editor/find-replace-modal'
+import { ChapterPublishBar } from '@/components/editor/chapter-publish-bar'
+import { chapterState } from '@/lib/stories'
+import type { BibleKind } from '@/components/editor/editor-context-menu'
+import { createStoryNote } from '@/app/actions/story-bible'
 import { blocksToHTML } from '@/lib/editor/blocks-to-html'
 import { htmlToBlocks } from '@/lib/editor/html-to-blocks'
 import type { Block } from '@/lib/editor/types'
@@ -88,6 +95,7 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
   const [focusMode, setFocusMode] = useState(false)
   const [bibleOpen, setBibleOpen] = useState(false)
   const [findOpen, setFindOpen] = useState(false)
+  const [findTerm, setFindTerm] = useState('')
   const [notes, setNotes] = useState<StoryNote[]>(story?.notes ?? [])
   const [sessionStartWords, setSessionStartWords] = useState<number | null>(null)
 
@@ -170,6 +178,47 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
       setLastSavedContent(targetChapter.content)
     }
   }
+
+  // Autosave title, tags and story settings (not visibility) with a debounce
+  const [detailsStatus, setDetailsStatus] = useState<'saved' | 'saving' | 'dirty'>('saved')
+  const detailsJson = JSON.stringify({ title, tags, meta })
+  const savedDetailsRef = useRef(detailsJson)
+  useEffect(() => {
+    if (!story || detailsJson === savedDetailsRef.current) return
+    setDetailsStatus('dirty')
+    const timer = setTimeout(async () => {
+      setDetailsStatus('saving')
+      const result = await autosaveStoryDetails(story.id, { title, tags, meta })
+      if (result.error) {
+        setError(result.error)
+        setDetailsStatus('dirty')
+      } else {
+        savedDetailsRef.current = detailsJson
+        setDetailsStatus('saved')
+      }
+    }, 1500)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detailsJson, story])
+
+  // One indicator for everything that autosaves
+  const saveStatus: 'saved' | 'saving' | 'dirty' =
+    autosaveStatus === 'saving' || detailsStatus === 'saving'
+      ? 'saving'
+      : autosaveStatus === 'dirty' || detailsStatus === 'dirty'
+        ? 'dirty'
+        : 'saved'
+
+  // Warn before closing the tab while something hasn't saved yet
+  useEffect(() => {
+    if (saveStatus === 'saved') return
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [saveStatus])
 
   // Autosave active chapter content with a debounce
   useEffect(() => {
@@ -326,16 +375,22 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
     }
   }
 
-  // Publish / unpublish a chapter (takes effect immediately)
-  const handleTogglePublished = async (ch: Chapter, e?: React.MouseEvent) => {
-    e?.stopPropagation()
-    const publish = !ch.publishedAt
-    if (!publish && !confirm(`Unpublish "${ch.title}"? Readers will no longer see it.`)) return
+  // Publish now, schedule, or send back to draft
+  type PublishAction = { kind: 'now' } | { kind: 'draft' } | { kind: 'schedule'; at: string }
+  const changePublishState = async (ch: Chapter, action: PublishAction) => {
+    const state = chapterState(ch)
+    if (action.kind === 'draft') {
+      const question =
+        state === 'scheduled'
+          ? `Cancel the schedule for "${ch.title}"? It goes back to being a draft.`
+          : `Unpublish "${ch.title}"? Readers will no longer see it.`
+      if (!confirm(question)) return
+    }
 
     setError('')
     setPublishingChapterId(ch.id)
-    // Save the latest text first so the published version is current
-    if (publish && ch.id === activeChapterId) {
+    // Save the latest text first so what goes live is current
+    if (action.kind !== 'draft' && ch.id === activeChapterId) {
       const htmlContent = blocksToHTML(editorBlocks)
       if (htmlContent !== lastSavedContent) {
         const saved = await updateChapter(ch.id, { content: htmlContent })
@@ -347,20 +402,32 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
         setLastSavedContent(htmlContent)
       }
     }
-    const result = await setChapterPublished(ch.id, publish)
+    const result =
+      action.kind === 'schedule'
+        ? await scheduleChapter(ch.id, action.at)
+        : await setChapterPublished(ch.id, action.kind === 'now')
     setPublishingChapterId(null)
     if (result.error) {
       setError(result.error)
     } else if (result.chapter) {
       const publishedAt = result.chapter.publishedAt
       setChapters((prev) => prev.map((c) => (c.id === ch.id ? { ...c, publishedAt } : c)))
-      if (publish && visibility === 'PRIVATE') {
-        setError('Chapter published, but this story is Private. Switch it to Public and click Update so readers can see it.')
+      if (action.kind !== 'draft' && visibility === 'PRIVATE') {
+        setError(
+          `Chapter ${action.kind === 'schedule' ? 'scheduled' : 'published'}, but this story is Private. Switch it to Public and click Update so readers can see it.`,
+        )
       }
     }
   }
 
-  const publishedChapterCount = chapters.filter((c) => c.publishedAt).length
+  // Sidebar quick button: draft → publish now; scheduled or published → back to draft
+  const handleTogglePublished = (ch: Chapter, e?: React.MouseEvent) => {
+    e?.stopPropagation()
+    void changePublishState(ch, chapterState(ch) === 'draft' ? { kind: 'now' } : { kind: 'draft' })
+  }
+
+  const publishedChapterCount = chapters.filter((c) => chapterState(c) === 'published').length
+  const scheduledChapterCount = chapters.filter((c) => chapterState(c) === 'scheduled').length
 
   // Revisions Modal
   const openHistory = async () => {
@@ -495,6 +562,7 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
         setFocusMode((f) => !f)
       } else if (mod && e.shiftKey && e.key.toLowerCase() === 'h') {
         e.preventDefault()
+        setFindTerm('')
         setFindOpen(true)
       } else if (e.key === 'Escape' && focusMode && !findOpen && !settingsOpen && !historyModalOpen) {
         setFocusMode(false)
@@ -503,6 +571,21 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [focusMode, findOpen, settingsOpen, historyModalOpen])
+
+  // Right-click → "Add to story bible": create the entry and show it
+  const addToBible = async (kind: BibleKind, name: string) => {
+    if (!story) return
+    const existing = notes.find((n) => n.kind === kind && n.name.toLowerCase() === name.toLowerCase())
+    if (!existing) {
+      const result = await createStoryNote(story.id, kind, name)
+      if (result.error || !result.note) {
+        setError(result.error ?? 'Could not add to the story bible')
+        return
+      }
+      setNotes((prev) => [...prev, result.note!])
+    }
+    setBibleOpen(true)
+  }
 
   const patchChapter = (id: string, patch: Partial<Chapter>) =>
     setChapters((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)))
@@ -566,8 +649,12 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
           <span className="text-[10px] text-gray-400">
             StorySphere / {activeChapter?.title || 'Chapter 1'}
             {activeChapter && (
-              <span className={activeChapter.publishedAt ? 'ml-1.5 text-green-600' : 'ml-1.5 text-amber-600'}>
-                · {activeChapter.publishedAt ? 'Published' : 'Draft'}
+              <span
+                className={`ml-1.5 ${
+                  { published: 'text-green-600', scheduled: 'text-sky-600', draft: 'text-amber-600' }[chapterState(activeChapter)]
+                }`}
+              >
+                · {{ published: 'Published', scheduled: 'Scheduled', draft: 'Draft' }[chapterState(activeChapter)]}
               </span>
             )}
           </span>
@@ -575,19 +662,19 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
 
         {/* Save State Indicator */}
         <div className="text-xs text-gray-400 font-medium flex items-center gap-1.5 px-2 bg-gray-50 border border-gray-100 rounded-md py-1">
-          {autosaveStatus === 'saving' && (
+          {saveStatus === 'saving' && (
             <>
               <Loader2 size={12} className="animate-spin text-violet-500" />
-              <span>Saving draft…</span>
+              <span>Saving…</span>
             </>
           )}
-          {autosaveStatus === 'saved' && (
+          {saveStatus === 'saved' && (
             <>
               <Check size={12} className="text-green-500" />
-              <span>Draft saved</span>
+              <span>All changes saved</span>
             </>
           )}
-          {autosaveStatus === 'dirty' && (
+          {saveStatus === 'dirty' && (
             <>
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
               <span>Unsaved changes</span>
@@ -610,7 +697,10 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
           </button>
           <button
             type="button"
-            onClick={() => setFindOpen(true)}
+            onClick={() => {
+              setFindTerm('')
+              setFindOpen(true)
+            }}
             title="Find & replace (Ctrl+Shift+H)"
             className="flex h-8 items-center border-l border-gray-200 px-2.5 text-gray-600 transition-colors hover:bg-gray-50"
           >
@@ -718,6 +808,7 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">Chapters</h3>
               <span className="text-[10px] bg-gray-100 text-gray-500 rounded px-1.5 py-0.5 font-semibold">
                 {publishedChapterCount}/{chapters.length} published
+                {scheduledChapterCount > 0 && <span className="text-sky-600"> · {scheduledChapterCount} scheduled</span>}
               </span>
             </div>
             
@@ -775,8 +866,16 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
                           onDoubleClick={(e) => startRename(ch.id, ch.title, e)}
                         >
                           <span
-                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${ch.publishedAt ? 'bg-green-500' : 'bg-amber-400'}`}
-                            title={ch.publishedAt ? 'Published' : 'Draft'}
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                              { published: 'bg-green-500', scheduled: 'bg-sky-500', draft: 'bg-amber-400' }[chapterState(ch)]
+                            }`}
+                            title={
+                              chapterState(ch) === 'scheduled'
+                                ? `Scheduled for ${new Date(ch.publishedAt!).toLocaleString()}`
+                                : chapterState(ch) === 'published'
+                                  ? 'Published'
+                                  : 'Draft'
+                            }
                           />
                           <span className="truncate">{ch.title}</span>
                         </span>
@@ -789,16 +888,20 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
                         type="button"
                         onClick={(e) => handleTogglePublished(ch, e)}
                         disabled={publishingChapterId === ch.id}
-                        title={ch.publishedAt ? 'Unpublish chapter' : 'Publish chapter'}
+                        title={
+                          { published: 'Unpublish chapter', scheduled: 'Cancel schedule', draft: 'Publish chapter now' }[
+                            chapterState(ch)
+                          ]
+                        }
                         className={`p-1 rounded transition-colors ${
-                          ch.publishedAt
+                          chapterState(ch) !== 'draft'
                             ? 'text-green-600 hover:bg-amber-50 hover:text-amber-600'
                             : 'text-gray-400 hover:bg-green-50 hover:text-green-600'
                         }`}
                       >
                         {publishingChapterId === ch.id ? (
                           <Loader2 size={12} className="animate-spin" />
-                        ) : ch.publishedAt ? (
+                        ) : chapterState(ch) !== 'draft' ? (
                           <Undo2 size={12} />
                         ) : (
                           <Send size={12} />
@@ -859,35 +962,14 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
 
             {/* Active chapter publish state */}
             {activeChapter && !focusMode && (
-              <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 text-xs">
-                <span className="text-gray-500">
-                  <span className="font-semibold text-gray-700">{activeChapter.title}</span> is{' '}
-                  {activeChapter.publishedAt ? (
-                    <span className="text-green-700">published. Readers see changes as they autosave.</span>
-                  ) : (
-                    <span className="text-amber-700">a draft. Only you can see it.</span>
-                  )}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleTogglePublished(activeChapter)}
-                  disabled={publishingChapterId === activeChapter.id}
-                  className={`flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold transition-colors disabled:opacity-60 ${
-                    activeChapter.publishedAt
-                      ? 'border border-gray-200 bg-white text-gray-600 hover:bg-gray-100'
-                      : 'bg-green-600 text-white hover:bg-green-700'
-                  }`}
-                >
-                  {publishingChapterId === activeChapter.id ? (
-                    <Loader2 size={12} className="animate-spin" />
-                  ) : activeChapter.publishedAt ? (
-                    <Undo2 size={12} />
-                  ) : (
-                    <Send size={12} />
-                  )}
-                  {activeChapter.publishedAt ? 'Unpublish' : 'Publish chapter'}
-                </button>
-              </div>
+              <ChapterPublishBar
+                title={activeChapter.title}
+                publishedAt={activeChapter.publishedAt}
+                busy={publishingChapterId === activeChapter.id}
+                onPublishNow={() => changePublishState(activeChapter, { kind: 'now' })}
+                onToDraft={() => changePublishState(activeChapter, { kind: 'draft' })}
+                onSchedule={(at) => changePublishState(activeChapter, { kind: 'schedule', at })}
+              />
             )}
 
             {/* Words, reading time, goal */}
@@ -943,7 +1025,17 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
             </div>
 
             {/* Editor Canvas */}
-            <StoryEditor initialBlocks={initialBlocks} uploadFile={uploadFile} />
+            <StoryEditor
+              initialBlocks={initialBlocks}
+              uploadFile={uploadFile}
+              menuActions={{
+                onFindText: (text) => {
+                  setFindTerm(text)
+                  setFindOpen(true)
+                },
+                onAddToBible: story ? (kind, name) => void addToBible(kind, name) : undefined,
+              }}
+            />
 
             {activeChapter && !focusMode && (
               <AuthorNoteEditor
@@ -982,7 +1074,7 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
           />
           <div className="flex items-center gap-3 text-xs text-gray-400">
             <span className="hidden sm:inline">
-              {autosaveStatus === 'saving' ? 'Saving…' : autosaveStatus === 'dirty' ? 'Unsaved changes' : 'Saved'}
+              {saveStatus === 'saving' ? 'Saving…' : saveStatus === 'dirty' ? 'Unsaved changes' : 'Saved'}
             </span>
             <button
               type="button"
@@ -998,6 +1090,7 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
       {/* ── Find & Replace ─────────────────────────────────────────────────── */}
       {findOpen && (
         <FindReplaceModal
+          initialTerm={findTerm}
           getChapters={getChapterTexts}
           onReplace={handleReplaceAll}
           onJumpToChapter={(id) => {

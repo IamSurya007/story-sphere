@@ -4,7 +4,8 @@ import { ChevronLeft, ChevronRight, List } from 'lucide-react'
 import { prisma } from '@/lib/db'
 import { getReadableStory } from '@/lib/story-access'
 import { StoryContent } from '@/components/story-content'
-import { wordCount } from '@/lib/stories'
+import { formatDistanceToNow } from 'date-fns'
+import { isChapterLive, wordCount } from '@/lib/stories'
 
 export default async function ChapterReaderPage({
   params,
@@ -65,9 +66,13 @@ export default async function ChapterReaderPage({
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:py-10">
-      {isOwner && !chapter.publishedAt && (
+      {isOwner && !isChapterLive(chapter) && (
         <div className="mb-4 flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
-          <span>Draft preview: only you can see this chapter.</span>
+          <span>
+            {chapter.publishedAt
+              ? `Scheduled preview: readers see this chapter ${formatDistanceToNow(chapter.publishedAt, { addSuffix: true })}.`
+              : 'Draft preview: only you can see this chapter.'}
+          </span>
           <Link href={`/write/${story.id}`} className="font-medium underline">
             Edit
           </Link>

@@ -11,7 +11,7 @@ type SearchParams = { tag?: string; search?: string; genre?: string; lang?: stri
 export default async function PublicStoriesPage({ searchParams }: { searchParams: SearchParams }) {
   const session = await getServerSession(authOptions)
 
-  const filters: Prisma.StoryWhereInput[] = [publicStoryWhere]
+  const filters: Prisma.StoryWhereInput[] = [publicStoryWhere()]
 
   if (searchParams.tag) {
     filters.push({ tags: { has: searchParams.tag } })
@@ -29,7 +29,7 @@ export default async function PublicStoriesPage({ searchParams }: { searchParams
       OR: [
         { title: contains },
         { synopsis: contains },
-        { chapters: { some: { ...publishedChapterWhere, content: contains } } },
+        { chapters: { some: { ...publishedChapterWhere(), content: contains } } },
       ],
     })
   }
@@ -41,12 +41,12 @@ export default async function PublicStoriesPage({ searchParams }: { searchParams
     include: {
       user: { select: { name: true, handle: true } },
       chapters: {
-        where: publishedChapterWhere,
+        where: publishedChapterWhere(),
         orderBy: { order: 'asc' },
         take: 1,
         select: { content: true },
       },
-      _count: { select: { chapters: { where: publishedChapterWhere } } },
+      _count: { select: { chapters: { where: publishedChapterWhere() } } },
     },
   })
 

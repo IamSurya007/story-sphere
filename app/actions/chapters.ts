@@ -312,11 +312,14 @@ export async function setChapterPublished(chapterId: string, published: boolean)
   try {
     const { chapter, story } = await checkChapterOwnership(chapterId)
 
+    const now = new Date()
+    const alreadyLive = chapter.publishedAt && chapter.publishedAt <= now
     const updatedChapter = await prisma.chapter.update({
       where: { id: chapterId },
       data: {
-        // Keep the original publish date when re-saving an already published chapter
-        publishedAt: published ? chapter.publishedAt ?? new Date() : null,
+        // Keep the original date of a chapter that is already live; a scheduled
+        // chapter published early goes live now.
+        publishedAt: published ? (alreadyLive ? chapter.publishedAt : now) : null,
       },
     })
 
@@ -327,5 +330,32 @@ export async function setChapterPublished(chapterId: string, published: boolean)
     return { success: true, chapter: updatedChapter }
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Failed to update chapter' }
+  }
+}
+
+const MAX_SCHEDULE_DAYS = 366
+
+// Action: Schedule a chapter to go live at a future time (ISO string from the browser)
+export async function scheduleChapter(chapterId: string, publishAt: string) {
+  try {
+    const { story } = await checkChapterOwnership(chapterId)
+
+    const when = new Date(publishAt)
+    if (Number.isNaN(when.getTime())) throw new Error('Pick a valid date and time')
+    const now = Date.now()
+    if (when.getTime() < now + 60_000) throw new Error('Pick a time at least a minute from now')
+    if (when.getTime() > now + MAX_SCHEDULE_DAYS * 86_400_000) throw new Error('You can schedule up to a year ahead')
+
+    const updatedChapter = await prisma.chapter.update({
+      where: { id: chapterId },
+      data: { publishedAt: when },
+    })
+
+    revalidatePath(`/write/${story.id}`)
+    revalidatePath(`/story/${story.id}`, 'layout')
+
+    return { success: true, chapter: updatedChapter }
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'Failed to schedule chapter' }
   }
 }

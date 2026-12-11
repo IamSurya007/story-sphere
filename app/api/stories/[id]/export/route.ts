@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
+import { isChapterLive } from '@/lib/stories'
 
 function htmlToMarkdown(html: string): string {
   if (!html) return ''
@@ -107,7 +108,7 @@ export async function GET(
     }
 
     // Readers may only export what is published; drafts stay with the author
-    const chapters = isOwner ? story.chapters : story.chapters.filter((c) => c.publishedAt)
+    const chapters = isOwner ? story.chapters : story.chapters.filter((c) => isChapterLive(c))
     if (!isOwner && chapters.length === 0) {
       return new Response('Story not found', { status: 404 })
     }

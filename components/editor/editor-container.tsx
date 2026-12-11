@@ -5,6 +5,7 @@ import type { Block } from '@/lib/editor/types'
 import { getInitialBlocks } from '@/lib/editor/types'
 import { useEditorStore } from '@/stores/editor-store'
 import BlockRenderer from './block-renderer'
+import { EditorContextMenu, type EditorMenuActions } from './editor-context-menu'
 
 // ── Context so image blocks can upload without prop-drilling ──────────────────
 interface EditorContextValue {
@@ -22,11 +23,14 @@ export const useEditorContext = () => useContext(EditorContext)
 interface EditorContainerProps {
   initialBlocks?: Block[]
   uploadFile?: (file: File) => Promise<string | null>
+  /** Writer tools offered in the right-click menu */
+  menuActions?: EditorMenuActions
 }
 
 function EditorContainerInner({
   initialBlocks,
   uploadFile = defaultUpload,
+  menuActions = {},
 }: EditorContainerProps) {
   const blocks = useEditorStore((state) => state.blocks)
   const setBlocks = useEditorStore((state) => state.setBlocks)
@@ -53,7 +57,7 @@ function EditorContainerInner({
   return (
     <EditorContext.Provider value={{ uploadFile }}>
       <div className="relative w-full">
-        {blocks.map(renderBlock)}
+        <EditorContextMenu actions={menuActions}>{blocks.map(renderBlock)}</EditorContextMenu>
 
 
         {/* Dead zone — click to focus last block */}

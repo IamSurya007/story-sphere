@@ -24,10 +24,10 @@ export default async function AuthorProfilePage({ params }: { params: { handle: 
   // Only stories the author chose to attribute. Anonymous public stories
   // must never be linked back to the author here.
   const stories = await prisma.story.findMany({
-    where: { ...publicStoryWhere, userId: author.id, showAuthor: true },
+    where: { ...publicStoryWhere(), userId: author.id, showAuthor: true },
     orderBy: { updatedAt: 'desc' },
     include: {
-      _count: { select: { chapters: { where: publishedChapterWhere } } },
+      _count: { select: { chapters: { where: publishedChapterWhere() } } },
     },
   })
 
