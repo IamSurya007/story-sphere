@@ -51,7 +51,8 @@ textarea:focus {
   background-color: white;
 }
 .bg-background {
-  background: var(--background);
+  /* --background holds HSL parts ("0 0% 100%"), not a colour */
+  background: hsl(var(--background));
 }
 
 @layer base {

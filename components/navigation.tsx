@@ -40,7 +40,7 @@ export function Navigation() {
 
   if (status === 'loading') {
     return (
-      <nav className="sticky top-0 z-50 border-b border-primary-200 bg-background backdrop-blur-sm">
+      <nav className="sticky top-0 z-50 border-b border-primary-200 bg-white/95 backdrop-blur-md">
         <div className="mx-auto max-w-4xl px-4 py-4">
           <div className="flex items-center justify-between">
             <Link href="/" className="font-serif text-2xl text-primary-800">StorySphere</Link>
@@ -53,7 +53,7 @@ export function Navigation() {
 
   if (!session) {
     return (
-      <nav className="sticky top-0 z-50 border-b border-primary-200 bg-background backdrop-blur-sm">
+      <nav className="sticky top-0 z-50 border-b border-primary-200 bg-white/95 backdrop-blur-md">
         <div className="mx-auto max-w-4xl px-4 py-4">
           <div className="flex items-center justify-between">
             <Link href="/" className="font-serif text-2xl text-primary-800">StorySphere</Link>
@@ -75,7 +75,7 @@ export function Navigation() {
   }
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-primary-200 bg-background backdrop-blur-sm">
+    <nav className="sticky top-0 z-50 border-b border-primary-200 bg-white/95 backdrop-blur-md">
       <div className="mx-auto max-w-4xl px-4 py-3">
         <div className="flex items-center justify-between">
           <Link href="/" className="font-serif text-2xl text-primary-800">StorySphere</Link>
