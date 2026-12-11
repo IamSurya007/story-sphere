@@ -3,10 +3,13 @@
  * Renders story HTML with the same visual style as the editor.
  * Uses a scoped CSS class (.story-content) instead of @tailwindcss/typography
  * so we don't need an extra dependency.
+ * The HTML is sanitized here because it is author-written and shown to readers.
  */
 
+import { sanitizeStoryHtml } from '@/lib/sanitize-story-html'
+
 interface StoryContentProps {
-  html: string
+  html: string | null
   className?: string
 }
 
@@ -126,7 +129,7 @@ export function StoryContent({ html, className = '' }: StoryContentProps) {
       `}</style>
       <div
         className={`story-content ${className}`}
-        dangerouslySetInnerHTML={{ __html: html }}
+        dangerouslySetInnerHTML={{ __html: sanitizeStoryHtml(html) }}
       />
     </>
   )

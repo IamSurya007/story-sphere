@@ -82,6 +82,8 @@ const providers =  [
       GoogleProvider({
         clientId: process.env.GOOGLE_CLIENT_ID!,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+        // next-auth's default is 3.5s, which fails on a slow first request to Google
+        httpOptions: { timeout: 10000 },
       }),
     ]
 

@@ -5,6 +5,7 @@ import { prisma } from '@/lib/db'
 import Image from 'next/image'
 import Link from 'next/link'
 import { formatDistanceToNow } from 'date-fns'
+import { StoryContent } from '@/components/story-content'
 
 export default async function MyStoryDetailPage({
   params,
@@ -71,13 +72,10 @@ export default async function MyStoryDetailPage({
           </div>
         )}
 
-        <div
-          className="prose prose-lg max-w-none dark:prose-invert"
-          dangerouslySetInnerHTML={{ __html: story.content }}
-        />
+        <StoryContent html={story.content} />
 
         <div className="mt-8 flex items-center justify-between border-t border-primary-200 pt-6 text-sm text-primary-500">
-          <span>{story.visibility === 'PUBLIC' ? 'Public (anonymous)' : 'Private'}</span>
+          <span>{story.visibility === 'PUBLIC' ? story.showAuthor ? 'Public' : 'Public (anonymous)' : 'Private'}</span>
           <Link
             href="/me"
             className="text-primary-600 transition-colors hover:text-primary-900"

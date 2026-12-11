@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useSession, signOut } from 'next-auth/react'
 import { usePathname } from 'next/navigation'
-import { Menu, X, PenLine, BookOpen, Users, LogOut } from 'lucide-react'
+import { Menu, X, PenLine, BookOpen, Users, LogOut, UserRound } from 'lucide-react'
 
 export function Navigation() {
   const { data: session, status } = useSession()
@@ -18,8 +18,9 @@ export function Navigation() {
 
   const navLinks = [
     { href: '/write', label: 'Write', icon: <PenLine size={16} /> },
-    { href: '/me', label: 'My Journal', icon: <BookOpen size={16} /> },
-    { href: '/stories', label: 'Community', icon: <Users size={16} /> },
+    { href: '/me', label: 'My Stories', icon: <BookOpen size={16} /> },
+    { href: '/stories', label: 'Discover', icon: <Users size={16} /> },
+    { href: '/settings/profile', label: 'Profile', icon: <UserRound size={16} /> },
   ]
 
   if (status === 'loading') {

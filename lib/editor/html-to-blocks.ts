@@ -15,9 +15,9 @@ const parseTextStyle = (element: Element): TextStyleData => {
     const family = fontFamilyMatch[1].toLowerCase()
     if (family.includes('playfair')) data.fontFamily = 'playfair'
     else if (family.includes('outfit')) data.fontFamily = 'outfit'
+    else if (family.includes('sans')) data.fontFamily = 'sans'
     else if (family.includes('serif')) data.fontFamily = 'serif'
     else if (family.includes('mono') || family.includes('courier')) data.fontFamily = 'mono'
-    else if (family.includes('sans')) data.fontFamily = 'sans'
   }
 
   // Font Size

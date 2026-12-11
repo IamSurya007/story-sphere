@@ -2,7 +2,10 @@
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  // Load includes with one SQL join instead of a query per relation;
+  // each round trip to the database costs ~130ms from here.
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {
@@ -18,6 +21,9 @@ model User {
   password      String?
   emailVerified DateTime?
   image         String?
+  // Public author identity
+  handle        String?         @unique
+  bio           String?         @db.Text
   accounts      Account[]
   sessions      Session[]
   stories       Story[]
@@ -73,11 +79,11 @@ enum Mood {
 }
 
 model Story {
-  id      String @id @default(cuid())
-  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id      String  @id @default(cuid())
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId  String
   title   String
-  content String @db.Text
+  content String? @db.Text
 
   // Existing manual tags
   tags String[]
@@ -89,12 +95,68 @@ model Story {
 
   imageUrls  String[]
   visibility VisibilityEnum @default(PRIVATE)
-  createdAt  DateTime       @default(now())
-  updatedAt  DateTime       @updatedAt
-  Task       Task[]
+
+  // Publishing metadata
+  synopsis      String?       @db.Text
+  coverImageUrl String?
+  genre         String?
+  language      String        @default("en")
+  contentRating ContentRating @default(GENERAL)
+  status        StoryStatus   @default(ONGOING)
+  // Existing public stories were shared anonymously, so attribution is opt-in.
+  showAuthor    Boolean       @default(false)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  Task      Task[]
+  chapters  Chapter[]
 
   @@index([userId])
   @@index([visibility])
+  @@index([createdAt])
+  @@index([genre])
+  @@index([language])
+}
+
+enum ContentRating {
+  GENERAL
+  TEEN
+  MATURE
+}
+
+enum StoryStatus {
+  ONGOING
+  COMPLETED
+  HIATUS
+}
+
+model Chapter {
+  id          String     @id @default(cuid())
+  story       Story      @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  storyId     String
+  title       String
+  order       Int
+  content     String     @db.Text
+  // null = draft; set when the author publishes the chapter
+  publishedAt DateTime?
+  revisions   Revision[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([storyId])
+  @@index([order])
+  @@index([storyId, publishedAt])
+}
+
+model Revision {
+  id        String   @id @default(cuid())
+  chapter   Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  chapterId String
+  content   String   @db.Text
+  label     String?
+  createdAt DateTime @default(now())
+
+  @@index([chapterId])
   @@index([createdAt])
 }
 

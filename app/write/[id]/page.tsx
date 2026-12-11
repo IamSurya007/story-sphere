@@ -22,6 +22,11 @@ export default async function EditStoryPage({
 
   const story = await prisma.story.findUnique({
     where: { id: params.id },
+    include: {
+      chapters: {
+        orderBy: { order: 'asc' },
+      },
+    },
   })
 
   if (!story || story.userId !== session.user.id) {

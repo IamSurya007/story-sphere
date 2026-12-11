@@ -1,91 +1,119 @@
-import { notFound, redirect } from 'next/navigation'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { prisma } from '@/lib/db'
+import { notFound } from 'next/navigation'
 import Image from 'next/image'
-import { formatDistanceToNow } from 'date-fns'
 import Link from 'next/link'
-import { StoryContent } from '@/components/story-content'
+import { formatDistanceToNow } from 'date-fns'
+import { BookOpen } from 'lucide-react'
+import { getReadableStory } from '@/lib/story-access'
+import { languageLabel, ratingLabel, statusLabel } from '@/lib/stories'
 
-export default async function StoryDetailPage({
-  params,
-}: {
-  params: { id: string }
-}) {
-  const session = await getServerSession(authOptions)
-
-  const story = await prisma.story.findUnique({
-    where: { id: params.id },
-    include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-        },
-      },
-    },
-  })
-
-  if (!story) {
+export default async function StoryDetailPage({ params }: { params: { id: string } }) {
+  const readable = await getReadableStory(params.id)
+  if (!readable) {
     notFound()
   }
+  const { story, chapters, author, isOwner } = readable
 
-  // Check if user can view this story
-  if (story.visibility === 'PRIVATE' && story.userId !== session?.user?.id) {
-    redirect('/')
-  }
-
-  const isOwner = session?.user?.id === story.userId
+  const firstChapter = chapters[0]
+  const publishedCount = chapters.filter((c) => c.publishedAt).length
+  const lastUpdate = chapters.reduce<Date>(
+    (latest, c) => (c.publishedAt && c.publishedAt > latest ? c.publishedAt : latest),
+    story.createdAt,
+  )
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:py-12">
       <article className="rounded-lg border border-primary-200 bg-white p-5 sm:p-8">
-        <div className="mb-6">
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-            <div className="flex items-center gap-4">
-              {story.tags.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {story.tags.map((tag) => (
-                    <Link
-                      key={tag}
-                      href={`/${isOwner ? 'me' : 'stories'}?tag=${encodeURIComponent(tag)}`}
-                      className="rounded-full bg-primary-100 px-3 py-1 text-sm text-primary-600 transition-colors hover:bg-primary-200"
-                    >
-                      {tag}
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-            <span className="text-sm text-primary-500">
-              {formatDistanceToNow(new Date(story.createdAt), { addSuffix: true })}
+        {isOwner && (
+          <div className="mb-6 flex flex-wrap items-center gap-2 rounded-lg bg-primary-50 px-3 py-2 text-sm">
+            <span
+              className={`rounded-full px-3 py-0.5 text-xs ${
+                story.visibility === 'PUBLIC' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
+              }`}
+            >
+              {story.visibility === 'PUBLIC' ? 'Public' : 'Private'}
             </span>
+            <span className="text-primary-600">
+              {publishedCount} of {chapters.length} chapters published
+              {story.visibility === 'PUBLIC' && !story.showAuthor && ' · shared anonymously'}
+            </span>
+            <Link
+              href={`/write/${story.id}`}
+              className="ml-auto rounded bg-white px-3 py-1 text-primary-700 shadow-sm transition-colors hover:bg-primary-100"
+            >
+              Edit
+            </Link>
           </div>
+        )}
 
-          <h1 className="mb-4 text-2xl font-serif text-primary-900 sm:text-4xl">
-            {story.title}
-          </h1>
-
-          {isOwner && (
-            <div className="mb-4 flex items-center gap-2">
-              <span
-                className={`rounded-full px-3 py-1 text-xs ${
-                  story.visibility === 'PUBLIC'
-                    ? 'bg-green-100 text-green-700'
-                    : 'bg-gray-100 text-gray-700'
-                }`}
-              >
-                {story.visibility === 'PUBLIC' ? 'Public' : 'Private'}
-              </span>
-              <Link
-                href={`/write/${story.id}`}
-                className="rounded bg-primary-100 px-3 py-1 text-sm text-primary-700 transition-colors hover:bg-primary-200"
-              >
-                Edit
-              </Link>
+        <header className="mb-8 flex flex-col gap-6 sm:flex-row">
+          {story.coverImageUrl && (
+            <div className="relative mx-auto h-60 w-40 shrink-0 overflow-hidden rounded-md shadow-md sm:mx-0">
+              <Image src={story.coverImageUrl} alt="" fill sizes="160px" className="object-cover" priority />
             </div>
           )}
-        </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="mb-2 font-serif text-3xl text-primary-900 sm:text-4xl">{story.title}</h1>
+            <p className="mb-4 text-primary-600">
+              {author ? (
+                author.handle ? (
+                  <>
+                    by{' '}
+                    <Link href={`/u/${author.handle}`} className="font-medium text-accent-700 hover:underline">
+                      {author.name || `@${author.handle}`}
+                    </Link>
+                  </>
+                ) : (
+                  <>by {author.name}</>
+                )
+              ) : (
+                'Shared anonymously'
+              )}
+            </p>
+
+            <div className="mb-4 flex flex-wrap gap-1.5 text-xs">
+              {story.genre && <span className="rounded bg-accent-50 px-2 py-0.5 text-accent-700">{story.genre}</span>}
+              <span className="rounded bg-primary-100 px-2 py-0.5 text-primary-600">{statusLabel(story.status)}</span>
+              <span className="rounded bg-primary-100 px-2 py-0.5 text-primary-600">{languageLabel(story.language)}</span>
+              {story.contentRating !== 'GENERAL' && (
+                <span className="rounded bg-amber-50 px-2 py-0.5 text-amber-700">{ratingLabel(story.contentRating)}</span>
+              )}
+              <span className="rounded bg-primary-100 px-2 py-0.5 text-primary-600">
+                Updated {formatDistanceToNow(lastUpdate, { addSuffix: true })}
+              </span>
+            </div>
+
+            {story.tags.length > 0 && (
+              <div className="mb-4 flex flex-wrap gap-2">
+                {story.tags.map((tag) => (
+                  <Link
+                    key={tag}
+                    href={`/stories?tag=${encodeURIComponent(tag)}`}
+                    className="text-sm text-primary-500 transition-colors hover:text-primary-800"
+                  >
+                    #{tag.replace(/^#+/, '')}
+                  </Link>
+                ))}
+              </div>
+            )}
+
+            {firstChapter && (
+              <Link
+                href={`/story/${story.id}/${firstChapter.id}`}
+                className="inline-flex items-center gap-2 rounded-lg bg-accent-600 px-5 py-2.5 font-medium text-white shadow-sm transition-colors hover:bg-accent-700"
+              >
+                <BookOpen size={16} />
+                Start reading
+              </Link>
+            )}
+          </div>
+        </header>
+
+        {story.synopsis && (
+          <section className="mb-8">
+            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-primary-500">Synopsis</h2>
+            <p className="whitespace-pre-line leading-relaxed text-primary-800">{story.synopsis}</p>
+          </section>
+        )}
 
         {story.imageUrls.length > 0 && (
           <div className="mb-8 space-y-4">
@@ -102,26 +130,45 @@ export default async function StoryDetailPage({
           </div>
         )}
 
-        <StoryContent html={story.content} />
+        <section>
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-primary-500">
+            Chapters ({chapters.length})
+          </h2>
+          {chapters.length === 0 ? (
+            <p className="text-primary-600">No chapters yet.</p>
+          ) : (
+            <ol className="divide-y divide-primary-100 rounded-lg border border-primary-200">
+              {chapters.map((chapter, index) => (
+                <li key={chapter.id}>
+                  <Link
+                    href={`/story/${story.id}/${chapter.id}`}
+                    className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-primary-50"
+                  >
+                    <span className="w-6 text-right text-sm tabular-nums text-primary-400">{index + 1}</span>
+                    <span className="min-w-0 flex-1 truncate text-primary-900">{chapter.title}</span>
+                    {chapter.publishedAt ? (
+                      <span className="whitespace-nowrap text-xs text-primary-400">
+                        {formatDistanceToNow(chapter.publishedAt, { addSuffix: true })}
+                      </span>
+                    ) : (
+                      <span className="rounded bg-amber-50 px-2 py-0.5 text-xs text-amber-700">Draft</span>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
 
-        <div className="mt-8 border-t border-primary-200 pt-6">
-          <div className="flex items-center justify-between">
-            <div className="text-sm text-primary-500">
-              {story.visibility === 'PUBLIC' && !isOwner && (
-                <span>Shared anonymously</span>
-              )}
-              {isOwner && <span>Your story</span>}
-            </div>
-            <Link
-              href={isOwner ? '/me' : '/stories'}
-              className="text-primary-600 transition-colors hover:text-primary-900"
-            >
-              ← Back
-            </Link>
-          </div>
+        <div className="mt-8 border-t border-primary-200 pt-6 text-right">
+          <Link
+            href={isOwner ? '/me' : '/stories'}
+            className="text-primary-600 transition-colors hover:text-primary-900"
+          >
+            ← Back
+          </Link>
         </div>
       </article>
     </div>
   )
 }
-

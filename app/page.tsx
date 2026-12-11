@@ -12,8 +12,8 @@ export default async function HomePage() {
           StorySphere
         </h1>
         <p className="mx-auto max-w-2xl text-xl leading-relaxed text-primary-700">
-          A calm, private space for your thoughts, stories, and reflections.
-          No likes, no comments, no pressure—just you and your words.
+          A home for storytellers. Draft your serial chapter by chapter, publish
+          when it&apos;s ready, and build a following of readers.
         </p>
 
         {session ? (
@@ -28,7 +28,7 @@ export default async function HomePage() {
               href="/me"
               className="rounded-lg border-2 border-primary-300 px-8 py-4 text-lg font-medium text-primary-700 transition-colors hover:bg-primary-50"
             >
-              View My Journal
+              My Stories
             </Link>
           </div>
         ) : (
@@ -50,21 +50,21 @@ export default async function HomePage() {
 
         <div className="mt-16 grid gap-8 border-t border-primary-200 pt-16 md:grid-cols-3">
           <div className="space-y-3">
-            <h3 className="text-xl font-semibold text-primary-900">Private & Secure</h3>
+            <h3 className="text-xl font-semibold text-primary-900">Write in chapters</h3>
             <p className="text-primary-600">
-              Your stories are yours alone. Choose what to keep private and what to share anonymously.
+              Drafts stay private until you publish them. Every chapter keeps its revision history.
             </p>
           </div>
           <div className="space-y-3">
-            <h3 className="text-xl font-semibold text-primary-900">No Distractions</h3>
+            <h3 className="text-xl font-semibold text-primary-900">Your name, or none</h3>
             <p className="text-primary-600">
-              A minimal, calm interface designed for reflection and self-expression, not engagement metrics.
+              Publish under your author profile, or share a story anonymously. It&apos;s your call, story by story.
             </p>
           </div>
           <div className="space-y-3">
-            <h3 className="text-xl font-semibold text-primary-900">Your Space</h3>
+            <h3 className="text-xl font-semibold text-primary-900">Find readers</h3>
             <p className="text-primary-600">
-              Write freely, organize with tags, and explore stories from others in the community feed.
+              Readers discover stories by genre, language and tags, and read them chapter by chapter.
             </p>
           </div>
         </div>

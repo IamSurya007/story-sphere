@@ -4,7 +4,6 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/db'
 import Link from 'next/link'
 import { StoryCard } from '@/components/story-card'
-import { deleteStory } from '@/app/actions/stories'
 import { DeleteStoryButton } from '@/components/delete-story-button'
 
 export default async function MyJournalPage({
@@ -50,10 +49,10 @@ export default async function MyJournalPage({
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4 sm:mb-8">
         <div>
           <h1 className="mb-1 font-serif text-3xl text-primary-900 sm:text-4xl">
-            My Journal
+            My Stories
           </h1>
           <p className="text-sm text-primary-600 sm:text-base">
-            Your personal collection of stories and reflections
+            Your drafts and published stories
           </p>
         </div>
         <Link
@@ -132,8 +131,15 @@ export default async function MyJournalPage({
         <div className="space-y-6">
           {stories.map((story) => (
             <div key={story.id} className="relative">
-              <StoryCard story={story} showAuthor={false} />
+              <StoryCard story={story} showAuthor={false} showVisibility previewHtml={story.content} />
               <div className="absolute bottom-4 right-4 flex gap-2">
+                <a
+                  href={`/api/stories/${story.id}/export`}
+                  download
+                  className="px-3 py-1 bg-white/90 backdrop-blur-sm border border-primary-300 text-primary-700 rounded text-sm hover:bg-primary-50 transition-colors"
+                >
+                  Export
+                </a>
                 <Link
                   href={`/write/${story.id}`}
                   className="px-3 py-1 bg-white/90 backdrop-blur-sm border border-primary-300 text-primary-700 rounded text-sm hover:bg-primary-50 transition-colors"

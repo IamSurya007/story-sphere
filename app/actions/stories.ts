@@ -6,14 +6,38 @@ import { authOptions } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { uploadImageToS3 } from '@/lib/s3'
+import { GENRES, LANGUAGES } from '@/lib/stories'
 
 const createStorySchema = z.object({
-  title: z.string().min(1, 'Title is required'),
+  title: z.string().trim().min(1, 'Title is required').max(200, 'Title is too long'),
   content: z.string().min(1, 'Content is required'),
   tags: z.array(z.string()).default([]),
   visibility: z.enum(['PRIVATE', 'PUBLIC']),
   imageUrls: z.array(z.string()).default([]),
 })
+
+// Publishing metadata, edited from the story settings panel in the editor
+const storyMetaSchema = z.object({
+  synopsis: z.string().trim().max(2000, 'Synopsis must be under 2000 characters').nullable(),
+  coverImageUrl: z.string().url().nullable(),
+  genre: z.enum(GENRES).nullable(),
+  language: z.string().refine((v) => LANGUAGES.some((l) => l.code === v), 'Unknown language'),
+  contentRating: z.enum(['GENERAL', 'TEEN', 'MATURE']),
+  status: z.enum(['ONGOING', 'COMPLETED', 'HIATUS']),
+  showAuthor: z.boolean(),
+})
+
+const readStoryMeta = (formData: FormData) => {
+  const raw = formData.get('meta')
+  if (!raw) return null
+  const parsed = JSON.parse(raw as string)
+  return storyMetaSchema.parse({
+    ...parsed,
+    synopsis: parsed.synopsis?.trim() ? parsed.synopsis : null,
+    coverImageUrl: parsed.coverImageUrl || null,
+    genre: parsed.genre || null,
+  })
+}
 
 export async function createStory(formData: FormData) {
   try {
@@ -81,6 +105,7 @@ export async function updateStory(storyId: string, formData: FormData) {
     }
 
     const validatedData = createStorySchema.parse(rawData)
+    const meta = readStoryMeta(formData)
 
     await prisma.story.update({
       where: { id: storyId },
@@ -90,12 +115,14 @@ export async function updateStory(storyId: string, formData: FormData) {
         tags: validatedData.tags,
         visibility: validatedData.visibility,
         imageUrls: validatedData.imageUrls,
+        ...(meta ?? {}),
       },
     })
 
     revalidatePath('/me')
     revalidatePath('/stories')
-    revalidatePath(`/story/${storyId}`)
+    revalidatePath(`/story/${storyId}`, 'layout')
+    revalidatePath('/u/[handle]', 'page')
 
     return { success: true }
   } catch (error) {
