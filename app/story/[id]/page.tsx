@@ -6,6 +6,8 @@ import { BookOpen } from 'lucide-react'
 import { getReadableStory } from '@/lib/story-access'
 import { prisma } from '@/lib/db'
 import { FollowButton } from '@/components/reader/follow-button'
+import { StoryCover } from '@/components/story-cover'
+import { getSeriesBooks } from '@/lib/series'
 import { chapterState, isChapterLive, languageLabel, ratingLabel, statusLabel } from '@/lib/stories'
 
 export default async function StoryDetailPage({ params }: { params: { id: string } }) {
@@ -15,7 +17,7 @@ export default async function StoryDetailPage({ params }: { params: { id: string
   }
   const { story, chapters, author, isOwner, viewerId } = readable
 
-  const [followers, follow, progress] = await Promise.all([
+  const [followers, follow, progress, series] = await Promise.all([
     prisma.storyFollow.count({ where: { storyId: story.id } }),
     viewerId && !isOwner
       ? prisma.storyFollow.findUnique({ where: { userId_storyId: { userId: viewerId, storyId: story.id } } })
@@ -23,6 +25,7 @@ export default async function StoryDetailPage({ params }: { params: { id: string
     viewerId && !isOwner
       ? prisma.readingProgress.findUnique({ where: { userId_storyId: { userId: viewerId, storyId: story.id } } })
       : null,
+    getSeriesBooks(story, viewerId),
   ])
   // "Continue reading" picks up after the last chapter this reader opened
   const readIndex = progress ? chapters.findIndex((c) => c.id === progress.chapterId) : -1
@@ -62,12 +65,19 @@ export default async function StoryDetailPage({ params }: { params: { id: string
         )}
 
         <header className="mb-8 flex flex-col gap-6 sm:flex-row">
-          {story.coverImageUrl && (
-            <div className="relative mx-auto h-60 w-40 shrink-0 overflow-hidden rounded-md shadow-md sm:mx-0">
-              <Image src={story.coverImageUrl} alt="" fill sizes="160px" className="object-cover" priority />
-            </div>
-          )}
+          <StoryCover
+            title={story.title}
+            url={story.coverImageUrl}
+            className="mx-auto h-60 w-40 sm:mx-0"
+            sizes={160}
+            priority
+          />
           <div className="min-w-0 flex-1">
+            {series && (
+              <p className="mb-1 text-sm font-medium uppercase tracking-wider text-accent-700">
+                Book {series.current.seriesOrder ?? series.position} of {series.title}
+              </p>
+            )}
             <h1 className="mb-2 font-serif text-3xl text-primary-900 sm:text-4xl">{story.title}</h1>
             <p className="mb-4 text-primary-600">
               {author ? (
@@ -141,6 +151,27 @@ export default async function StoryDetailPage({ params }: { params: { id: string
             </div>
           </div>
         </header>
+
+        {series && series.books.length > 1 && (
+          <section className="mb-8 rounded-lg border border-primary-200 bg-primary-50/50 p-4">
+            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-primary-500">{series.title}</h2>
+            <ol className="space-y-1">
+              {series.books.map((book, i) => (
+                <li key={book.id} className="flex items-baseline gap-2 text-sm">
+                  <span className="w-14 shrink-0 text-primary-400">Book {book.seriesOrder ?? i + 1}</span>
+                  {book.id === story.id ? (
+                    <span className="font-medium text-primary-900">{book.title} (this book)</span>
+                  ) : (
+                    <Link href={`/story/${book.id}`} className="text-accent-700 hover:underline">
+                      {book.title}
+                    </Link>
+                  )}
+                  {isOwner && book.visibility === 'PRIVATE' && <span className="text-xs text-primary-400">· private</span>}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
 
         {story.synopsis && (
           <section className="mb-8">

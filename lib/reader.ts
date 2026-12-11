@@ -14,6 +14,10 @@ export interface CommentView {
   name: string | null
   handle: string | null
   isAuthor: boolean
+  /** Changed after posting */
+  edited: boolean
+  /** Only the person who wrote it can edit */
+  canEdit: boolean
   canDelete: boolean
 }
 
@@ -21,6 +25,7 @@ type CommentRow = {
   id: string
   body: string
   createdAt: Date
+  updatedAt: Date
   parentId: string | null
   userId: string
   user: { name: string | null; handle: string | null }
@@ -45,6 +50,8 @@ export function toCommentView(
     name: hide ? null : row.user.name || (row.user.handle ? `@${row.user.handle}` : 'Reader'),
     handle: hide ? null : row.user.handle,
     isAuthor,
+    edited: row.updatedAt.getTime() - row.createdAt.getTime() > 2000,
+    canEdit: !!viewerId && viewerId === row.userId,
     // Commenters can delete their own; authors can remove any on their story
     canDelete: !!viewerId && (viewerId === row.userId || viewerId === story.userId),
   }
@@ -54,6 +61,7 @@ export const commentSelect = {
   id: true,
   body: true,
   createdAt: true,
+  updatedAt: true,
   parentId: true,
   userId: true,
   user: { select: { name: true, handle: true } },

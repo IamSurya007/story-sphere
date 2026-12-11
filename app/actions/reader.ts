@@ -124,3 +124,26 @@ export async function deleteComment(commentId: string) {
     return { error: message(error, 'Could not delete comment') }
   }
 }
+
+// Action: Edit your own comment
+export async function editComment(commentId: string, body: string) {
+  try {
+    const userId = await requireUser()
+    const comment = await prisma.chapterComment.findUnique({
+      where: { id: commentId },
+      select: { userId: true, chapterId: true },
+    })
+    if (!comment) throw new Error('That comment no longer exists')
+    if (comment.userId !== userId) throw new Error('You can only edit your own comments')
+    const { story } = await requireReadableChapter(comment.chapterId, userId)
+
+    const row = await prisma.chapterComment.update({
+      where: { id: commentId },
+      data: { body: bodySchema.parse(body) },
+      select: commentSelect,
+    })
+    return { success: true, comment: toCommentView(row, story, userId) }
+  } catch (error) {
+    return { error: message(error, 'Could not save comment') }
+  }
+}

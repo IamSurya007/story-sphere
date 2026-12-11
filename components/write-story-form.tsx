@@ -22,7 +22,7 @@ import {
   setChapterPublished,
   scheduleChapter,
 } from '@/app/actions/chapters'
-import { StorySettingsModal, type StoryMeta } from '@/components/story-settings-modal'
+import { StorySettingsModal, type StoryMeta, type SeriesOption } from '@/components/story-settings-modal'
 import { ChapterProgress } from '@/components/editor/chapter-progress'
 import { AuthorNoteEditor } from '@/components/editor/author-note-editor'
 import { StoryBiblePanel } from '@/components/editor/story-bible-panel'
@@ -66,9 +66,10 @@ import {
 
 interface WriteStoryFormProps {
   story?: Story & { chapters: Chapter[]; notes?: StoryNote[] }
+  seriesOptions?: SeriesOption[]
 }
 
-export default function WriteStoryForm({ story }: WriteStoryFormProps) {
+export default function WriteStoryForm({ story, seriesOptions }: WriteStoryFormProps) {
   const router = useRouter()
 
   const [title, setTitle] = useState(story?.title || '')
@@ -87,7 +88,10 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
     contentRating: story?.contentRating ?? 'GENERAL',
     status: story?.status ?? 'ONGOING',
     showAuthor: story?.showAuthor ?? true,
+    seriesId: story?.seriesId ?? '',
+    seriesOrder: story?.seriesOrder ?? null,
   })
+  const [seriesList, setSeriesList] = useState<SeriesOption[]>(seriesOptions ?? [])
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [publishingChapterId, setPublishingChapterId] = useState<string | null>(null)
 
@@ -1106,6 +1110,8 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
         <StorySettingsModal
           meta={meta}
           onChange={setMeta}
+          seriesList={seriesList}
+          onSeriesCreated={(s) => setSeriesList((prev) => [...prev, s])}
           onClose={() => setSettingsOpen(false)}
           uploadFile={uploadFile}
           isPublic={visibility === 'PUBLIC'}

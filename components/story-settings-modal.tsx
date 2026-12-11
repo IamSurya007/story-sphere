@@ -3,7 +3,8 @@
 import { useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { ImagePlus, Loader2, Trash2, X } from 'lucide-react'
+import { ImagePlus, Library, Loader2, Plus, Trash2, X } from 'lucide-react'
+import { createSeries } from '@/app/actions/series'
 import type { ContentRating, StoryStatus } from '@prisma/client'
 import { CONTENT_RATINGS, GENRES, LANGUAGES, STORY_STATUSES } from '@/lib/stories'
 
@@ -15,6 +16,16 @@ export interface StoryMeta {
   contentRating: ContentRating
   status: StoryStatus
   showAuthor: boolean
+  /** '' = not in a series */
+  seriesId: string
+  seriesOrder: number | null
+}
+
+export interface SeriesOption {
+  id: string
+  title: string
+  /** Book numbers already used by the writer's other stories in it */
+  usedOrders: number[]
 }
 
 interface StorySettingsModalProps {
@@ -24,6 +35,8 @@ interface StorySettingsModalProps {
   uploadFile: (file: File) => Promise<string | null>
   isPublic: boolean
   publishedChapterCount: number
+  seriesList: SeriesOption[]
+  onSeriesCreated: (series: SeriesOption) => void
 }
 
 const fieldClass =
@@ -36,8 +49,43 @@ export function StorySettingsModal({
   uploadFile,
   isPublic,
   publishedChapterCount,
+  seriesList,
+  onSeriesCreated,
 }: StorySettingsModalProps) {
   const [uploading, setUploading] = useState(false)
+  const [newSeries, setNewSeries] = useState<string | null>(null)
+  const [seriesError, setSeriesError] = useState('')
+  const [creatingSeries, setCreatingSeries] = useState(false)
+
+  // Suggest the next free book number in a series
+  const nextOrder = (seriesId: string) => {
+    const used = seriesList.find((s) => s.id === seriesId)?.usedOrders ?? []
+    return used.length ? Math.max(...used) + 1 : 1
+  }
+
+  const chooseSeries = (value: string) => {
+    if (value === '__new') {
+      setNewSeries('')
+      return
+    }
+    onChange({ ...meta, seriesId: value, seriesOrder: value ? meta.seriesOrder ?? nextOrder(value) : null })
+  }
+
+  const saveNewSeries = async () => {
+    if (newSeries === null || !newSeries.trim() || creatingSeries) return
+    setCreatingSeries(true)
+    setSeriesError('')
+    const result = await createSeries(newSeries)
+    setCreatingSeries(false)
+    if (result.error || !result.series) {
+      setSeriesError(result.error ?? 'Could not create the series')
+      return
+    }
+    const option = seriesList.find((s) => s.id === result.series!.id) ?? { ...result.series, usedOrders: [] }
+    if (!seriesList.some((s) => s.id === option.id)) onSeriesCreated(option)
+    onChange({ ...meta, seriesId: option.id, seriesOrder: option.usedOrders.length ? Math.max(...option.usedOrders) + 1 : 1 })
+    setNewSeries(null)
+  }
   const fileInput = useRef<HTMLInputElement>(null)
 
   const set = <K extends keyof StoryMeta>(key: K, value: StoryMeta[K]) => onChange({ ...meta, [key]: value })
@@ -112,7 +160,7 @@ export function StorySettingsModal({
               <input
                 ref={fileInput}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/gif"
                 className="hidden"
                 onChange={(e) => {
                   handleCover(e.target.files?.[0])
@@ -199,6 +247,83 @@ export function StorySettingsModal({
                 ))}
               </select>
             </div>
+          </div>
+
+          {/* Series */}
+          <div>
+            <label htmlFor="series" className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-gray-600">
+              <Library size={13} /> Series
+            </label>
+            {newSeries === null ? (
+              <div className="flex gap-2">
+                <select
+                  id="series"
+                  value={meta.seriesId}
+                  onChange={(e) => chooseSeries(e.target.value)}
+                  className={fieldClass}
+                >
+                  <option value="">Not part of a series</option>
+                  {seriesList.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.title}
+                    </option>
+                  ))}
+                  <option value="__new">+ New series…</option>
+                </select>
+                {meta.seriesId && (
+                  <label className="flex shrink-0 items-center gap-1.5 text-sm text-gray-600">
+                    Book
+                    <input
+                      type="number"
+                      min={1}
+                      max={999}
+                      value={meta.seriesOrder ?? ''}
+                      onChange={(e) => set('seriesOrder', e.target.value ? Math.max(1, Math.min(999, Number(e.target.value))) : null)}
+                      onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                      aria-label="Book number in the series"
+                      className="w-16 rounded-lg border border-gray-200 px-2 py-2 text-sm outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                    />
+                  </label>
+                )}
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <input
+                  id="series"
+                  value={newSeries}
+                  onChange={(e) => setNewSeries(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault() // don't submit the editor form
+                      void saveNewSeries()
+                    }
+                    if (e.key === 'Escape') setNewSeries(null)
+                  }}
+                  placeholder="Series name, e.g. The Salt Ledger Cycle"
+                  maxLength={120}
+                  autoFocus
+                  className={fieldClass}
+                />
+                <button
+                  type="button"
+                  onClick={saveNewSeries}
+                  disabled={!newSeries.trim() || creatingSeries}
+                  className="flex shrink-0 items-center gap-1 rounded-lg bg-violet-600 px-3 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
+                >
+                  {creatingSeries ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+                  Create
+                </button>
+                <button type="button" onClick={() => setNewSeries(null)} className="px-2 text-sm text-gray-500 hover:text-gray-800">
+                  Cancel
+                </button>
+              </div>
+            )}
+            {seriesError && <p className="mt-1 text-xs text-red-600">{seriesError}</p>}
+            {meta.seriesId && !meta.showAuthor && (
+              <p className="mt-1 text-xs text-gray-500">
+                Readers only see series links on stories that show your name, so this anonymous story stays unlinked.
+              </p>
+            )}
           </div>
 
           <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 p-3">

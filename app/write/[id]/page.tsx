@@ -34,9 +34,21 @@ export default async function EditStoryPage({
     redirect('/me')
   }
 
+  // The writer's series, with the book numbers used by their other stories
+  const series = await prisma.series.findMany({
+    where: { userId: session.user.id },
+    orderBy: { title: 'asc' },
+    select: { id: true, title: true, stories: { where: { id: { not: story.id } }, select: { seriesOrder: true } } },
+  })
+  const seriesOptions = series.map((s) => ({
+    id: s.id,
+    title: s.title,
+    usedOrders: s.stories.map((b) => b.seriesOrder).filter((n): n is number => n !== null),
+  }))
+
   return (
     <div className="min-h-screen bg-white">
-      <WriteStoryForm story={story} />
+      <WriteStoryForm story={story} seriesOptions={seriesOptions} />
     </div>
   )
 }

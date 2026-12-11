@@ -9,6 +9,9 @@ import { isChapterLive, wordCount } from '@/lib/stories'
 import { commentSelect, toCommentView } from '@/lib/reader'
 import { LikeButton } from '@/components/reader/like-button'
 import { ChapterComments } from '@/components/reader/chapter-comments'
+import { AuthorNote } from '@/components/reader/author-note'
+import { ReaderFrame } from '@/components/reader/reader-frame'
+import { getSeriesBooks } from '@/lib/series'
 
 export default async function ChapterReaderPage({
   params,
@@ -65,6 +68,8 @@ export default async function ChapterReaderPage({
       : null,
   ])
   const comments = commentRows.map((row) => toCommentView(row, story, viewerId))
+  const isLastChapter = index === chapters.length - 1
+  const series = isLastChapter ? await getSeriesBooks(story, viewerId) : null
 
   const prev = chapters[index - 1]
   const next = chapters[index + 1]
@@ -115,6 +120,7 @@ export default async function ChapterReaderPage({
 
       <div className="mb-6">{nav}</div>
 
+      <ReaderFrame>
       <article className="rounded-lg border border-primary-200 bg-white px-5 py-8 sm:px-10 sm:py-12">
         <header className="mb-8 border-b border-primary-100 pb-6 text-center">
           <Link href={`/story/${story.id}`} className="text-sm text-primary-500 hover:text-primary-800">
@@ -131,14 +137,10 @@ export default async function ChapterReaderPage({
         <StoryContent html={chapter.content} />
 
         {chapter.authorNote && (
-          <aside className="mt-10 rounded-lg border-l-4 border-accent-300 bg-accent-50/60 px-5 py-4">
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-accent-700">
-              Author&apos;s note{author ? ` · ${author.name || `@${author.handle}`}` : ''}
-            </p>
-            <p className="whitespace-pre-line text-sm leading-relaxed text-primary-700">{chapter.authorNote}</p>
-          </aside>
+          <AuthorNote note={chapter.authorNote} byline={author ? author.name || `@${author.handle}` : null} />
         )}
       </article>
+      </ReaderFrame>
 
       {isLive && (
         <div className="mt-4 flex justify-center">
@@ -158,6 +160,18 @@ export default async function ChapterReaderPage({
         <p className="mt-8 text-center text-sm text-primary-500">
           {story.status === 'COMPLETED' ? 'The end.' : 'You’re all caught up. More chapters are on the way.'}
         </p>
+      )}
+
+      {!next && series?.next && (
+        <div className="mt-4 text-center">
+          <Link
+            href={`/story/${series.next.id}`}
+            className="inline-flex items-center gap-2 rounded-lg bg-accent-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-accent-700"
+          >
+            Next in {series.title}: {series.next.title}
+            <ChevronRight size={16} />
+          </Link>
+        </div>
       )}
 
       {isLive && <ChapterComments chapterId={chapter.id} initialComments={comments} signedIn={!!viewerId} />}

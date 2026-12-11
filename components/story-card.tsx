@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import Image from 'next/image'
+import { StoryCover } from '@/components/story-cover'
 import type { Story } from '@prisma/client'
 import { formatDistanceToNow } from 'date-fns'
 import { previewText, ratingLabel, statusLabel, languageLabel } from '@/lib/stories'
@@ -37,11 +37,7 @@ export function StoryCard({
       href={`/story/${story.id}`}
       className="flex gap-4 rounded-lg border border-primary-200 bg-white p-5 transition-shadow hover:shadow-lg sm:p-6"
     >
-      {cover && (
-        <div className="relative hidden h-36 w-24 shrink-0 overflow-hidden rounded-md bg-primary-100 sm:block">
-          <Image src={cover} alt="" fill sizes="96px" className="object-cover" />
-        </div>
-      )}
+      <StoryCover title={story.title} url={cover} className="h-24 w-16 sm:h-36 sm:w-24" sizes={96} />
 
       <div className="min-w-0 flex-1">
         <div className="mb-1 flex items-start justify-between gap-4">

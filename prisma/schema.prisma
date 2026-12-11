@@ -33,6 +33,7 @@ model User {
   Task          Task[]
   FutureMessage FutureMessage[]
   Insight       Insight[]
+  series          Series[]
   // Reader activity
   follows         StoryFollow[]
   readingProgress ReadingProgress[]
@@ -111,6 +112,11 @@ model Story {
   // Existing public stories were shared anonymously, so attribution is opt-in.
   showAuthor    Boolean       @default(false)
 
+  // Part of a series ("Book 2 of …")
+  series      Series? @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  seriesId    String?
+  seriesOrder Int?
+
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
   Task      Task[]
@@ -124,6 +130,20 @@ model Story {
   @@index([createdAt])
   @@index([genre])
   @@index([language])
+  @@index([seriesId])
+}
+
+// A writer's series of stories (book 1, book 2, …)
+model Series {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  title     String
+  stories   Story[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }
 
 enum ContentRating {

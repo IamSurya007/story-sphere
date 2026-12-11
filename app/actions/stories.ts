@@ -25,7 +25,18 @@ const storyMetaSchema = z.object({
   contentRating: z.enum(['GENERAL', 'TEEN', 'MATURE']),
   status: z.enum(['ONGOING', 'COMPLETED', 'HIATUS']),
   showAuthor: z.boolean(),
+  seriesId: z.string().nullable().optional(),
+  seriesOrder: z.number().int().min(1, 'Book numbers start at 1').max(999).nullable().optional(),
 })
+
+// A story can only join a series that belongs to the same writer
+async function assertSeriesOwner(meta: { seriesId?: string | null } | null, userId: string) {
+  if (!meta?.seriesId) return
+  const series = await prisma.series.findUnique({ where: { id: meta.seriesId }, select: { userId: true } })
+  if (!series || series.userId !== userId) throw new z.ZodError([
+    { code: 'custom', path: ['seriesId'], message: 'That series no longer exists' },
+  ])
+}
 
 const readStoryMeta = (formData: FormData) => {
   const raw = formData.get('meta')
@@ -36,6 +47,8 @@ const readStoryMeta = (formData: FormData) => {
     synopsis: parsed.synopsis?.trim() ? parsed.synopsis : null,
     coverImageUrl: parsed.coverImageUrl || null,
     genre: parsed.genre || null,
+    seriesId: parsed.seriesId === undefined ? undefined : parsed.seriesId || null,
+    seriesOrder: parsed.seriesId ? parsed.seriesOrder ?? null : parsed.seriesId === undefined ? undefined : null,
   })
 }
 
@@ -106,6 +119,7 @@ export async function updateStory(storyId: string, formData: FormData) {
 
     const validatedData = createStorySchema.parse(rawData)
     const meta = readStoryMeta(formData)
+    await assertSeriesOwner(meta, session.user.id)
 
     await prisma.story.update({
       where: { id: storyId },
@@ -221,6 +235,7 @@ export async function autosaveStoryDetails(
     const fd = new FormData()
     if (details.meta) fd.append('meta', JSON.stringify(details.meta))
     const meta = readStoryMeta(fd)
+    await assertSeriesOwner(meta, session.user.id)
 
     await prisma.story.update({
       where: { id: storyId },

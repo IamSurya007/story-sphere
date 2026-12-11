@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import Image from 'next/image'
 import { redirect } from 'next/navigation'
 import { getServerSession } from 'next-auth'
 import { formatDistanceToNow } from 'date-fns'
@@ -7,6 +6,7 @@ import { BookOpen, Library } from 'lucide-react'
 import { authOptions } from '@/lib/auth'
 import { getLibrary } from '@/lib/reader'
 import { statusLabel } from '@/lib/stories'
+import { StoryCover } from '@/components/story-cover'
 
 export const metadata = { title: 'Library · StorySphere' }
 
@@ -54,14 +54,8 @@ export default async function LibraryPage() {
                   f.newCount > 0 ? 'border-accent-300 shadow-sm' : 'border-primary-200'
                 }`}
               >
-                <Link href={`/story/${f.story.id}`} className="relative h-24 w-16 shrink-0 overflow-hidden rounded bg-primary-100">
-                  {f.story.coverImageUrl ? (
-                    <Image src={f.story.coverImageUrl} alt="" fill sizes="64px" className="object-cover" />
-                  ) : (
-                    <span className="flex h-full items-center justify-center text-primary-300">
-                      <BookOpen size={20} />
-                    </span>
-                  )}
+                <Link href={`/story/${f.story.id}`} className="shrink-0">
+                  <StoryCover title={f.story.title} url={f.story.coverImageUrl} className="h-24 w-16" sizes={64} />
                 </Link>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline gap-x-2">
