@@ -33,6 +33,11 @@ model User {
   Task          Task[]
   FutureMessage FutureMessage[]
   Insight       Insight[]
+  // Reader activity
+  follows         StoryFollow[]
+  readingProgress ReadingProgress[]
+  chapterLikes    ChapterLike[]
+  comments        ChapterComment[]
 }
 
 model Account {
@@ -111,6 +116,8 @@ model Story {
   Task      Task[]
   chapters  Chapter[]
   notes     StoryNote[]
+  followers StoryFollow[]
+  readers   ReadingProgress[]
 
   @@index([userId])
   @@index([visibility])
@@ -144,6 +151,9 @@ model Chapter {
   wordGoal    Int? // target word count for this chapter
   authorNote  String?    @db.Text // shown to readers after the chapter
   revisions   Revision[]
+  likes       ChapterLike[]
+  comments    ChapterComment[]
+  readers     ReadingProgress[]
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
@@ -287,4 +297,67 @@ model StoryNote {
   updatedAt   DateTime      @updatedAt
 
   @@index([storyId, kind])
+}
+
+// ── Reader activity ─────────────────────────────────────────────────────────
+
+// A reader following a story. New-chapter alerts are worked out from
+// lastSeenAt (live chapters published after it), so scheduled chapters
+// alert readers when they go live without a background job.
+model StoryFollow {
+  id         String   @id @default(cuid())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  story      Story    @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  storyId    String
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, storyId])
+  @@index([storyId])
+}
+
+// Where a reader got to in a story ("continue reading")
+model ReadingProgress {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  story     Story    @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  storyId   String
+  chapter   Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  chapterId String
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, storyId])
+  @@index([userId, updatedAt])
+}
+
+model ChapterLike {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  chapter   Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  chapterId String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, chapterId])
+  @@index([chapterId])
+}
+
+// Comments on a chapter, with one level of replies
+model ChapterComment {
+  id        String           @id @default(cuid())
+  chapter   Chapter          @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  chapterId String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  parent    ChapterComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  parentId  String?
+  replies   ChapterComment[] @relation("CommentReplies")
+  body      String           @db.Text
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@index([chapterId, createdAt])
+  @@index([userId, createdAt])
 }

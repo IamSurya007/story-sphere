@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { formatDistanceToNow } from 'date-fns'
 import { BookOpen } from 'lucide-react'
 import { getReadableStory } from '@/lib/story-access'
+import { prisma } from '@/lib/db'
+import { FollowButton } from '@/components/reader/follow-button'
 import { chapterState, isChapterLive, languageLabel, ratingLabel, statusLabel } from '@/lib/stories'
 
 export default async function StoryDetailPage({ params }: { params: { id: string } }) {
@@ -11,7 +13,20 @@ export default async function StoryDetailPage({ params }: { params: { id: string
   if (!readable) {
     notFound()
   }
-  const { story, chapters, author, isOwner } = readable
+  const { story, chapters, author, isOwner, viewerId } = readable
+
+  const [followers, follow, progress] = await Promise.all([
+    prisma.storyFollow.count({ where: { storyId: story.id } }),
+    viewerId && !isOwner
+      ? prisma.storyFollow.findUnique({ where: { userId_storyId: { userId: viewerId, storyId: story.id } } })
+      : null,
+    viewerId && !isOwner
+      ? prisma.readingProgress.findUnique({ where: { userId_storyId: { userId: viewerId, storyId: story.id } } })
+      : null,
+  ])
+  // "Continue reading" picks up after the last chapter this reader opened
+  const readIndex = progress ? chapters.findIndex((c) => c.id === progress.chapterId) : -1
+  const continueChapter = readIndex === -1 ? null : chapters[readIndex + 1] ?? chapters[readIndex]
 
   const firstChapter = chapters[0]
   const publishedCount = chapters.filter((c) => isChapterLive(c)).length
@@ -97,15 +112,33 @@ export default async function StoryDetailPage({ params }: { params: { id: string
               </div>
             )}
 
-            {firstChapter && (
-              <Link
-                href={`/story/${story.id}/${firstChapter.id}`}
-                className="inline-flex items-center gap-2 rounded-lg bg-accent-600 px-5 py-2.5 font-medium text-white shadow-sm transition-colors hover:bg-accent-700"
-              >
-                <BookOpen size={16} />
-                Start reading
-              </Link>
-            )}
+            <div className="flex flex-wrap items-center gap-3">
+              {firstChapter && (
+                <Link
+                  href={`/story/${story.id}/${(continueChapter ?? firstChapter).id}`}
+                  className="inline-flex items-center gap-2 rounded-lg bg-accent-600 px-5 py-2.5 font-medium text-white shadow-sm transition-colors hover:bg-accent-700"
+                >
+                  <BookOpen size={16} />
+                  {continueChapter ? `Continue: ${continueChapter.title}` : 'Start reading'}
+                </Link>
+              )}
+              {isOwner ? (
+                followers > 0 && (
+                  <span className="text-sm text-primary-500">
+                    {followers} {followers === 1 ? 'follower' : 'followers'}
+                  </span>
+                )
+              ) : (
+                story.visibility === 'PUBLIC' && (
+                  <FollowButton
+                    storyId={story.id}
+                    initialFollowing={!!follow}
+                    initialFollowers={followers}
+                    signedIn={!!viewerId}
+                  />
+                )
+              )}
+            </div>
           </div>
         </header>
 

@@ -33,5 +33,5 @@ export async function getReadableStory(storyId: string) {
   // Never reveal who wrote an anonymous story to other readers
   const author = story.showAuthor ? story.user : null
 
-  return { story, chapters, author, isOwner }
+  return { story, chapters, author, isOwner, viewerId: session?.user?.id ?? null }
 }

@@ -6,6 +6,9 @@ import { getReadableStory } from '@/lib/story-access'
 import { StoryContent } from '@/components/story-content'
 import { formatDistanceToNow } from 'date-fns'
 import { isChapterLive, wordCount } from '@/lib/stories'
+import { commentSelect, toCommentView } from '@/lib/reader'
+import { LikeButton } from '@/components/reader/like-button'
+import { ChapterComments } from '@/components/reader/chapter-comments'
 
 export default async function ChapterReaderPage({
   params,
@@ -24,13 +27,44 @@ export default async function ChapterReaderPage({
   if (!readable) {
     notFound()
   }
-  const { story, chapters, author, isOwner } = readable
+  const { story, chapters, author, isOwner, viewerId } = readable
 
   // `chapters` only holds what this viewer may read, so drafts 404 for readers
   const index = chapters.findIndex((c) => c.id === params.chapterId)
   if (index === -1 || !chapter || chapter.storyId !== story.id) {
     notFound()
   }
+
+  const isLive = isChapterLive(chapter)
+  const [likes, liked, commentRows] = await Promise.all([
+    prisma.chapterLike.count({ where: { chapterId: chapter.id } }),
+    viewerId && !isOwner
+      ? prisma.chapterLike.findUnique({ where: { userId_chapterId: { userId: viewerId, chapterId: chapter.id } } })
+      : null,
+    isLive
+      ? prisma.chapterComment.findMany({
+          where: { chapterId: chapter.id },
+          orderBy: { createdAt: 'asc' },
+          take: 500,
+          select: commentSelect,
+        })
+      : [],
+    // Remember where this reader is, and that they've seen the story's latest
+    viewerId && !isOwner && isLive
+      ? Promise.all([
+          prisma.readingProgress.upsert({
+            where: { userId_storyId: { userId: viewerId, storyId: story.id } },
+            create: { userId: viewerId, storyId: story.id, chapterId: chapter.id },
+            update: { chapterId: chapter.id },
+          }),
+          prisma.storyFollow.updateMany({
+            where: { userId: viewerId, storyId: story.id },
+            data: { lastSeenAt: new Date() },
+          }),
+        ]).catch(() => null) // never block reading on this
+      : null,
+  ])
+  const comments = commentRows.map((row) => toCommentView(row, story, viewerId))
 
   const prev = chapters[index - 1]
   const next = chapters[index + 1]
@@ -106,6 +140,18 @@ export default async function ChapterReaderPage({
         )}
       </article>
 
+      {isLive && (
+        <div className="mt-4 flex justify-center">
+          <LikeButton
+            chapterId={chapter.id}
+            initialLiked={!!liked}
+            initialLikes={likes}
+            signedIn={!!viewerId}
+            isOwner={isOwner}
+          />
+        </div>
+      )}
+
       <div className="mt-6">{nav}</div>
 
       {!next && (
@@ -113,6 +159,8 @@ export default async function ChapterReaderPage({
           {story.status === 'COMPLETED' ? 'The end.' : 'You’re all caught up. More chapters are on the way.'}
         </p>
       )}
+
+      {isLive && <ChapterComments chapterId={chapter.id} initialComments={comments} signedIn={!!viewerId} />}
     </div>
   )
 }
