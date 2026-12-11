@@ -1,8 +1,9 @@
 'use client'
 
-import { memo, useCallback } from 'react'
+import { memo, useCallback, useEffect, useState } from 'react'
 import { useEditorStore } from '@/stores/editor-store'
 import { createBlock, type BlockType } from '@/lib/editor/types'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Select,
   SelectContent,
@@ -12,6 +13,11 @@ import {
 } from '@/components/ui/select'
 import {
   Bold,
+  Italic,
+  Underline,
+  Strikethrough,
+  Asterisk,
+  Keyboard,
   AlignLeft,
   AlignCenter,
   AlignRight,
@@ -28,14 +34,13 @@ const EditorToolbar = memo(() => {
   const addOrUpdateBlock = useEditorStore((state) => state.addOrUpdateBlock)
 
   const activeBlock = activeBlockId ? blocks.find((b) => b.id === activeBlockId) : null
-  const isTextBased = activeBlock && activeBlock.type !== 'image'
+  const isTextBased = activeBlock && activeBlock.type !== 'image' && activeBlock.type !== 'divider'
 
   const currentType = activeBlock && ['paragraph', 'heading', 'quote', 'list'].includes(activeBlock.type)
     ? activeBlock.type
     : ''
   const currentFontFamily = (activeBlock && 'fontFamily' in activeBlock.data) ? activeBlock.data.fontFamily ?? 'sans' : 'sans'
   const currentFontSize = (activeBlock && 'fontSize' in activeBlock.data) ? activeBlock.data.fontSize ?? '16px' : '16px'
-  const currentFontWeight = (activeBlock && 'fontWeight' in activeBlock.data) ? activeBlock.data.fontWeight ?? 'normal' : 'normal'
   const currentTextAlign = (activeBlock && 'textAlign' in activeBlock.data) ? activeBlock.data.textAlign ?? 'left' : 'left'
 
   const handleTypeChange = useCallback(
@@ -63,11 +68,34 @@ const EditorToolbar = memo(() => {
     [activeBlockId, isTextBased, updateBlock]
   )
 
-  const handleBoldToggle = useCallback(() => {
-    if (!activeBlockId || !isTextBased) return
-    const nextWeight = currentFontWeight === 'bold' ? 'normal' : 'bold'
-    updateBlock(activeBlockId, { fontWeight: nextWeight } as any)
-  }, [activeBlockId, isTextBased, currentFontWeight, updateBlock])
+  // Inline formatting applies to the selected words (browser editing commands).
+  // The text blocks save their innerHTML on input, so changes persist.
+  const [inlineState, setInlineState] = useState({ bold: false, italic: false, underline: false, strikeThrough: false })
+  useEffect(() => {
+    const update = () => {
+      const node = document.getSelection()?.anchorNode
+      const inEditor = !!node?.parentElement?.closest('[contenteditable]')
+      setInlineState({
+        bold: inEditor && document.queryCommandState('bold'),
+        italic: inEditor && document.queryCommandState('italic'),
+        underline: inEditor && document.queryCommandState('underline'),
+        strikeThrough: inEditor && document.queryCommandState('strikeThrough'),
+      })
+    }
+    document.addEventListener('selectionchange', update)
+    return () => document.removeEventListener('selectionchange', update)
+  }, [])
+
+  const applyInline = useCallback((command: 'bold' | 'italic' | 'underline' | 'strikeThrough') => {
+    const node = document.getSelection()?.anchorNode
+    const editable = node?.parentElement?.closest<HTMLElement>('[contenteditable]')
+    if (!editable) return
+    document.execCommand(command)
+    // Let the block save the new HTML like any other edit
+    editable.dispatchEvent(new Event('input', { bubbles: true }))
+  }, [])
+
+  const insertSceneBreak = useEditorStore((state) => state.insertSceneBreak)
 
   const handleAlignChange = useCallback(
     (align: string) => {
@@ -158,19 +186,37 @@ const EditorToolbar = memo(() => {
 
       <div className="h-4 w-px bg-gray-200" />
 
-      {/* Bold Toggle */}
-      <button
-        type="button"
-        disabled={!isTextBased}
-        onClick={handleBoldToggle}
-        className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
-          currentFontWeight === 'bold'
-            ? 'bg-violet-100 text-violet-700 font-semibold'
-            : 'text-gray-500 hover:bg-gray-100 hover:text-gray-800'
-        } disabled:opacity-50`}
-      >
-        <Bold size={16} />
-      </button>
+      {/* Inline formatting (selected words) */}
+      <div className="flex items-center gap-0.5">
+        {(
+          [
+            { command: 'bold', icon: <Bold size={15} />, label: 'Bold (Ctrl+B)' },
+            { command: 'italic', icon: <Italic size={15} />, label: 'Italic (Ctrl+I)' },
+            { command: 'underline', icon: <Underline size={15} />, label: 'Underline (Ctrl+U)' },
+            { command: 'strikeThrough', icon: <Strikethrough size={15} />, label: 'Strikethrough' },
+          ] as const
+        ).map(({ command, icon, label }) => (
+          <button
+            key={command}
+            type="button"
+            title={label}
+            aria-label={label}
+            disabled={!isTextBased}
+            // mousedown keeps the text selection in the editor
+            onMouseDown={(e) => {
+              e.preventDefault()
+              applyInline(command)
+            }}
+            className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+              inlineState[command]
+                ? 'bg-violet-100 text-violet-700'
+                : 'text-gray-500 hover:bg-gray-100 hover:text-gray-800'
+            } disabled:opacity-50`}
+          >
+            {icon}
+          </button>
+        ))}
+      </div>
 
       <div className="h-4 w-px bg-gray-200" />
 
@@ -202,6 +248,17 @@ const EditorToolbar = memo(() => {
 
       <div className="h-4 w-px bg-gray-200" />
 
+      {/* Scene break */}
+      <button
+        type="button"
+        title="Insert scene break (* * *)"
+        onClick={insertSceneBreak}
+        className="flex h-8 items-center gap-1 rounded-md px-2 text-xs font-semibold text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800"
+      >
+        <Asterisk size={14} />
+        <span className="hidden lg:inline">Scene break</span>
+      </button>
+
       {/* Image Block Add */}
       <button
         type="button"
@@ -211,6 +268,46 @@ const EditorToolbar = memo(() => {
       >
         <ImageIcon size={16} />
       </button>
+
+      {/* Keyboard shortcuts reference */}
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            title="Keyboard shortcuts"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800"
+          >
+            <Keyboard size={16} />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-72 p-0">
+          <div className="border-b border-gray-100 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-gray-400">
+            Shortcuts
+          </div>
+          <dl className="space-y-1.5 px-4 py-3 text-sm">
+            {[
+              ['Ctrl + B / I / U', 'Bold, italic, underline'],
+              ['## + space', 'Heading'],
+              ['### + space', 'Small heading'],
+              ['> + space', 'Quote'],
+              ['- + space', 'Bulleted list'],
+              ['*** + space', 'Scene break'],
+              ['Ctrl + Shift + F', 'Focus mode'],
+              ['Ctrl + Shift + H', 'Find & replace'],
+              ['Esc', 'Leave focus mode'],
+            ].map(([keys, label]) => (
+              <div key={keys} className="flex items-center justify-between gap-3">
+                <dt className="text-gray-600">{label}</dt>
+                <dd>
+                  <kbd className="rounded border border-gray-200 bg-gray-50 px-1.5 py-0.5 font-mono text-[11px] text-gray-700">
+                    {keys}
+                  </kbd>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </PopoverContent>
+      </Popover>
     </div>
   )
 })

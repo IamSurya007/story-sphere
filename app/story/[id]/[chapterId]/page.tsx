@@ -17,7 +17,7 @@ export default async function ChapterReaderPage({
     getReadableStory(params.id),
     prisma.chapter.findUnique({
       where: { id: params.chapterId },
-      select: { id: true, storyId: true, title: true, content: true, publishedAt: true },
+      select: { id: true, storyId: true, title: true, content: true, publishedAt: true, authorNote: true },
     }),
   ])
   if (!readable) {
@@ -90,6 +90,15 @@ export default async function ChapterReaderPage({
         </header>
 
         <StoryContent html={chapter.content} />
+
+        {chapter.authorNote && (
+          <aside className="mt-10 rounded-lg border-l-4 border-accent-300 bg-accent-50/60 px-5 py-4">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-accent-700">
+              Author&apos;s note{author ? ` · ${author.name || `@${author.handle}`}` : ''}
+            </p>
+            <p className="whitespace-pre-line text-sm leading-relaxed text-primary-700">{chapter.authorNote}</p>
+          </aside>
+        )}
       </article>
 
       <div className="mt-6">{nav}</div>

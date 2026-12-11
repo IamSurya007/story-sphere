@@ -150,6 +150,10 @@ export const htmlToBlocks = (html: string): Block[] => {
         )
         break
       }
+      case 'hr': {
+        blocks.push(createBlock('divider'))
+        break
+      }
       default: {
         if (TEXT_ONLY_TAGS.has(tag)) {
           blocks.push(

@@ -7,6 +7,7 @@ import HeadingBlock from './blocks/heading-block'
 import ImageBlock from './blocks/image-block'
 import QuoteBlock from './blocks/quote-block'
 import ListBlock from './blocks/list-block'
+import DividerBlock from './blocks/divider-block'
 
 interface BlockRendererProps {
   blockId: string
@@ -32,6 +33,8 @@ const BlockRenderer = memo(({ blockId }: BlockRendererProps) => {
       return <QuoteBlock blockId={block.id} data={block.data} />
     case 'list':
       return <ListBlock blockId={block.id} data={block.data} />
+    case 'divider':
+      return <DividerBlock blockId={block.id} />
     default:
       return null
   }

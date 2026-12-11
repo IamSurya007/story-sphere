@@ -20,10 +20,14 @@ import {
   setChapterPublished,
 } from '@/app/actions/chapters'
 import { StorySettingsModal, type StoryMeta } from '@/components/story-settings-modal'
+import { ChapterProgress } from '@/components/editor/chapter-progress'
+import { AuthorNoteEditor } from '@/components/editor/author-note-editor'
+import { StoryBiblePanel } from '@/components/editor/story-bible-panel'
+import { FindReplaceModal } from '@/components/editor/find-replace-modal'
 import { blocksToHTML } from '@/lib/editor/blocks-to-html'
 import { htmlToBlocks } from '@/lib/editor/html-to-blocks'
 import type { Block } from '@/lib/editor/types'
-import type { Story, Chapter } from '@prisma/client'
+import type { Story, Chapter, StoryNote } from '@prisma/client'
 import StoryEditor from '@/components/editor/editor-container'
 import EditorToolbar from '@/components/editor/toolbar/editor-toolbar'
 import {
@@ -47,10 +51,14 @@ import {
   Settings2,
   Send,
   Undo2,
+  BookUser,
+  Search,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react'
 
 interface WriteStoryFormProps {
-  story?: Story & { chapters: Chapter[] }
+  story?: Story & { chapters: Chapter[]; notes?: StoryNote[] }
 }
 
 export default function WriteStoryForm({ story }: WriteStoryFormProps) {
@@ -75,6 +83,13 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
   })
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [publishingChapterId, setPublishingChapterId] = useState<string | null>(null)
+
+  // Writer tools
+  const [focusMode, setFocusMode] = useState(false)
+  const [bibleOpen, setBibleOpen] = useState(false)
+  const [findOpen, setFindOpen] = useState(false)
+  const [notes, setNotes] = useState<StoryNote[]>(story?.notes ?? [])
+  const [sessionStartWords, setSessionStartWords] = useState<number | null>(null)
 
   // Chapter management state
   const [chapters, setChapters] = useState<Chapter[]>(story?.chapters || [])
@@ -447,11 +462,13 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
   )
 
   // Live active chapter word count
+  const countWords = (html: string) =>
+    html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').trim().split(/\s+/).filter(Boolean).length
   const activeChapterWordCount = editorBlocks.reduce((acc, b) => {
     if ('text' in b.data && typeof (b.data as { text?: string }).text === 'string')
-      return acc + (b.data as { text: string }).text.trim().split(/\s+/).filter(Boolean).length
+      return acc + countWords((b.data as { text: string }).text)
     if ('items' in b.data)
-      return acc + (b.data as { items: string[] }).items.join(' ').trim().split(/\s+/).filter(Boolean).length
+      return acc + countWords((b.data as { items: string[] }).items.join(' '))
     return acc
   }, 0)
 
@@ -460,16 +477,67 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
     if (ch.id === activeChapterId) {
       return acc + activeChapterWordCount
     }
-    const text = ch.content.replace(/<[^>]+>/g, ' ').trim()
-    const count = text.split(/\s+/).filter(Boolean).length
-    return acc + count
+    return acc + countWords(ch.content)
   }, 0)
+
+  // Words written since the editor was opened (across all chapters)
+  useEffect(() => {
+    if (sessionStartWords === null && initialBlocks) setSessionStartWords(totalWordCount)
+  }, [sessionStartWords, initialBlocks, totalWordCount])
+  const sessionWords = sessionStartWords === null ? 0 : totalWordCount - sessionStartWords
+
+  // Keyboard shortcuts: Ctrl+Shift+F focus mode, Ctrl+Shift+H find & replace, Esc leaves focus mode
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey
+      if (mod && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        setFocusMode((f) => !f)
+      } else if (mod && e.shiftKey && e.key.toLowerCase() === 'h') {
+        e.preventDefault()
+        setFindOpen(true)
+      } else if (e.key === 'Escape' && focusMode && !findOpen && !settingsOpen && !historyModalOpen) {
+        setFocusMode(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [focusMode, findOpen, settingsOpen, historyModalOpen])
+
+  const patchChapter = (id: string, patch: Partial<Chapter>) =>
+    setChapters((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)))
+
+  // Find & replace sees the open chapter's live text, not the last autosave
+  const getChapterTexts = () =>
+    chapters.map((c) => ({
+      id: c.id,
+      title: c.title,
+      content: c.id === activeChapterId ? blocksToHTML(editorBlocks) : c.content,
+    }))
+
+  const handleReplaceAll = async (changes: { id: string; content: string }[], label: string) => {
+    setError('')
+    for (const change of changes) {
+      const result = await updateChapter(change.id, { content: change.content, snapshotLabel: label })
+      if (result.error) {
+        setError(`Replace stopped: ${result.error}`)
+        return
+      }
+      patchChapter(change.id, { content: change.content })
+      if (change.id === activeChapterId) {
+        const parsed = htmlToBlocks(change.content) as Block[]
+        setInitialBlocks(parsed)
+        setBlocks(parsed)
+        setLastSavedContent(change.content)
+      }
+    }
+  }
 
   return (
     <form onSubmit={handleSubmit} className="flex min-h-screen flex-col bg-[#f8f8f7]">
 
       {/* ── ROW 1: Menu bar ─────────────────────────────────────────────────── */}
-      <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-gray-200 bg-white px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.06)] sm:gap-3 sm:px-4">
+      <div className={`sticky top-0 z-30 ${focusMode ? 'hidden' : 'flex'} items-center gap-2 border-b border-gray-200 bg-white px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.06)] sm:gap-3 sm:px-4`}>
         
         {/* Sidebar Toggle Button */}
         <button
@@ -525,6 +593,37 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
               <span>Unsaved changes</span>
             </>
           )}
+        </div>
+
+        {/* Writer tools */}
+        <div className="flex items-center rounded-md border border-gray-200 bg-white shadow-sm">
+          <button
+            type="button"
+            onClick={() => setBibleOpen((o) => !o)}
+            title="Story bible: characters, places, notes"
+            className={`flex h-8 items-center gap-1.5 rounded-l-md px-2.5 text-xs font-semibold transition-colors ${
+              bibleOpen ? 'bg-violet-50 text-violet-700' : 'text-gray-600 hover:bg-gray-50'
+            }`}
+          >
+            <BookUser size={13} />
+            <span className="hidden lg:inline">Bible</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setFindOpen(true)}
+            title="Find & replace (Ctrl+Shift+H)"
+            className="flex h-8 items-center border-l border-gray-200 px-2.5 text-gray-600 transition-colors hover:bg-gray-50"
+          >
+            <Search size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setFocusMode(true)}
+            title="Focus mode (Ctrl+Shift+F)"
+            className="flex h-8 items-center rounded-r-md border-l border-gray-200 px-2.5 text-gray-600 transition-colors hover:bg-gray-50"
+          >
+            <Maximize2 size={13} />
+          </button>
         </div>
 
         {/* Story settings */}
@@ -603,7 +702,7 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
       </div>
 
       {/* ── ROW 2: Block toolbar ─────────────────────────────────────────────── */}
-      <div className="sticky top-[49px] z-20 border-b border-gray-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+      <div className={`sticky top-[49px] z-20 border-b ${focusMode ? 'hidden' : ''} border-gray-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]`}>
         <div className="mx-auto max-w-[860px] overflow-x-auto px-3 sm:px-4">
           <EditorToolbar />
         </div>
@@ -613,7 +712,7 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
       <div className="flex flex-1 relative min-h-0">
         
         {/* Collapsible Left Sidebar */}
-        {sidebarOpen && (
+        {sidebarOpen && !focusMode && (
           <div className="w-64 shrink-0 border-r border-gray-200 bg-white flex flex-col h-[calc(100vh-97px)] sticky top-[97px] z-10">
             <div className="p-4 border-b border-gray-100 flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400">Chapters</h3>
@@ -660,7 +759,10 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
                           onChange={(e) => setRenameInput(e.target.value)}
                           onBlur={saveRename}
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter') saveRename()
+                            if (e.key === 'Enter') {
+                              e.preventDefault() // don't submit the editor form
+                              saveRename()
+                            }
                             if (e.key === 'Escape') setRenamingChapterId(null)
                           }}
                           autoFocus
@@ -740,8 +842,14 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
         )}
 
         {/* Editor Canvas */}
-        <div className="flex-1 overflow-y-auto justify-center flex sm:px-4 sm:py-8 min-h-full">
-          <div className="w-full max-w-[860px] bg-white px-5 py-8 sm:rounded-sm sm:px-10 sm:py-12 sm:shadow-[0_1px_8px_rgba(0,0,0,0.08),0_4px_24px_rgba(0,0,0,0.04)] lg:px-16 lg:py-14 h-fit">
+        <div className={`flex-1 overflow-y-auto justify-center flex min-h-full ${focusMode ? 'bg-white pb-24 pt-10' : 'sm:px-4 sm:py-8'}`}>
+          <div
+            className={`w-full bg-white h-fit ${
+              focusMode
+                ? 'max-w-[720px] px-6 py-8'
+                : 'max-w-[860px] px-5 py-8 sm:rounded-sm sm:px-10 sm:py-12 sm:shadow-[0_1px_8px_rgba(0,0,0,0.08),0_4px_24px_rgba(0,0,0,0.04)] lg:px-16 lg:py-14'
+            }`}
+          >
 
             {error && (
               <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
@@ -750,7 +858,7 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
             )}
 
             {/* Active chapter publish state */}
-            {activeChapter && (
+            {activeChapter && !focusMode && (
               <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 text-xs">
                 <span className="text-gray-500">
                   <span className="font-semibold text-gray-700">{activeChapter.title}</span> is{' '}
@@ -779,6 +887,20 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
                   )}
                   {activeChapter.publishedAt ? 'Unpublish' : 'Publish chapter'}
                 </button>
+              </div>
+            )}
+
+            {/* Words, reading time, goal */}
+            {activeChapter && !focusMode && (
+              <div className="mb-6">
+                <ChapterProgress
+                  chapterId={activeChapter.id}
+                  words={activeChapterWordCount}
+                  sessionWords={sessionWords}
+                  wordGoal={activeChapter.wordGoal}
+                  onGoalSaved={(wordGoal) => patchChapter(activeChapter.id, { wordGoal })}
+                  onError={setError}
+                />
               </div>
             )}
 
@@ -822,9 +944,69 @@ export default function WriteStoryForm({ story }: WriteStoryFormProps) {
 
             {/* Editor Canvas */}
             <StoryEditor initialBlocks={initialBlocks} uploadFile={uploadFile} />
+
+            {activeChapter && !focusMode && (
+              <AuthorNoteEditor
+                chapterId={activeChapter.id}
+                note={activeChapter.authorNote}
+                onSaved={(authorNote) => patchChapter(activeChapter.id, { authorNote })}
+                onError={setError}
+              />
+            )}
           </div>
         </div>
+
+        {/* Story bible (right) */}
+        {bibleOpen && !focusMode && story && (
+          <StoryBiblePanel
+            storyId={story.id}
+            notes={notes}
+            onNotesChange={setNotes}
+            onClose={() => setBibleOpen(false)}
+            onError={setError}
+          />
+        )}
       </div>
+
+      {/* ── Focus mode bar ─────────────────────────────────────────────────── */}
+      {focusMode && activeChapter && (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-gray-100 bg-white/90 px-4 py-2 backdrop-blur-sm">
+          <ChapterProgress
+            compact
+            chapterId={activeChapter.id}
+            words={activeChapterWordCount}
+            sessionWords={sessionWords}
+            wordGoal={activeChapter.wordGoal}
+            onGoalSaved={(wordGoal) => patchChapter(activeChapter.id, { wordGoal })}
+            onError={setError}
+          />
+          <div className="flex items-center gap-3 text-xs text-gray-400">
+            <span className="hidden sm:inline">
+              {autosaveStatus === 'saving' ? 'Saving…' : autosaveStatus === 'dirty' ? 'Unsaved changes' : 'Saved'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setFocusMode(false)}
+              className="flex items-center gap-1.5 rounded-md border border-gray-200 bg-white px-2.5 py-1 font-semibold text-gray-600 hover:bg-gray-50"
+            >
+              <Minimize2 size={12} /> Exit focus <kbd className="font-mono text-[10px] text-gray-400">Esc</kbd>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Find & Replace ─────────────────────────────────────────────────── */}
+      {findOpen && (
+        <FindReplaceModal
+          getChapters={getChapterTexts}
+          onReplace={handleReplaceAll}
+          onJumpToChapter={(id) => {
+            setFindOpen(false)
+            switchChapter(id)
+          }}
+          onClose={() => setFindOpen(false)}
+        />
+      )}
 
       {/* ── Story Settings Modal ───────────────────────────────────────────── */}
       {settingsOpen && (

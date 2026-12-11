@@ -26,6 +26,7 @@ export default async function EditStoryPage({
       chapters: {
         orderBy: { order: 'asc' },
       },
+      notes: true,
     },
   })
 

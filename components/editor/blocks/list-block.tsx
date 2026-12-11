@@ -66,6 +66,16 @@ const ListBlock = memo(({ blockId, data }: ListBlockProps) => {
     setActiveBlockId(blockId)
   }, [blockId, setActiveBlockId])
 
+  // Take focus when the editor asks for it (e.g. after the "- " shortcut)
+  const focusBlockId = useEditorStore((s) => s.focusBlockId)
+  const setFocusBlockId = useEditorStore((s) => s.setFocusBlockId)
+  useEffect(() => {
+    if (focusBlockId !== blockId) return
+    focusItem(data.items.length - 1)
+    setFocusBlockId(null)
+    setActiveBlockId(blockId)
+  }, [focusBlockId, blockId, data.items.length, focusItem, setFocusBlockId, setActiveBlockId])
+
   const handlePaste = useCallback((e: ClipboardEvent<HTMLDivElement>) => {
     e.preventDefault()
     const html = e.clipboardData.getData('text/html')

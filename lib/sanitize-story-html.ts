@@ -8,7 +8,7 @@ export const sanitizeStoryHtml = (html: string | null | undefined) =>
   sanitizeHtml(html ?? '', {
     allowedTags: [
       'p', 'h2', 'h3', 'blockquote', 'cite', 'ul', 'ol', 'li',
-      'figure', 'figcaption', 'img', 'br',
+      'figure', 'figcaption', 'img', 'br', 'hr',
       'strong', 'b', 'em', 'i', 'u', 's', 'a', 'span',
     ],
     allowedAttributes: {

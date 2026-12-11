@@ -100,7 +100,14 @@ export async function addChapter(storyId: string, title: string) {
 // Action: Update Chapter (autosave content or rename title)
 export async function updateChapter(
   chapterId: string,
-  data: { title?: string; content?: string }
+  data: {
+    title?: string
+    content?: string
+    wordGoal?: number | null
+    authorNote?: string | null
+    /** Always snapshot the old content first, with this label (e.g. before Replace all) */
+    snapshotLabel?: string
+  }
 ) {
   try {
     const { chapter, story } = await checkChapterOwnership(chapterId)
@@ -108,6 +115,20 @@ export async function updateChapter(
     const updatedData: any = {}
     if (data.title !== undefined) updatedData.title = data.title
     if (data.content !== undefined) updatedData.content = data.content
+    if (data.wordGoal !== undefined) {
+      const goal = data.wordGoal === null ? null : Math.round(Number(data.wordGoal))
+      if (goal !== null && (!Number.isFinite(goal) || goal < 1 || goal > 200000)) {
+        return { error: 'Word goal must be between 1 and 200,000' }
+      }
+      updatedData.wordGoal = goal
+    }
+    if (data.authorNote !== undefined) {
+      const note = data.authorNote?.trim() ?? ''
+      if (note.length > 2000) {
+        return { error: "Author's note must be under 2000 characters" }
+      }
+      updatedData.authorNote = note || null
+    }
 
     // Revision snapshot logic if content is updated
     if (data.content !== undefined && data.content !== chapter.content) {
@@ -119,6 +140,7 @@ export async function updateChapter(
 
       const twoMinutes = 2 * 60 * 1000
       const shouldCreateRevision =
+        !!data.snapshotLabel ||
         !latestRevision ||
         Date.now() - new Date(latestRevision.createdAt).getTime() > twoMinutes
 
@@ -128,7 +150,7 @@ export async function updateChapter(
           data: {
             chapterId,
             content: chapter.content,
-            label: 'Auto-saved revision',
+            label: data.snapshotLabel?.slice(0, 100) || 'Auto-saved revision',
           },
         })
       }
@@ -139,7 +161,9 @@ export async function updateChapter(
       data: updatedData,
     })
 
-    await syncStoryContent(story.id)
+    if (data.title !== undefined || data.content !== undefined) {
+      await syncStoryContent(story.id)
+    }
 
     revalidatePath(`/write/${story.id}`)
     revalidatePath(`/story/${story.id}`)

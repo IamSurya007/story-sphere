@@ -1,6 +1,6 @@
 import { nanoid } from 'nanoid'
 
-export type BlockType = 'paragraph' | 'heading' | 'image' | 'quote' | 'list'
+export type BlockType = 'paragraph' | 'heading' | 'image' | 'quote' | 'list' | 'divider'
 
 export interface TextStyleData {
   fontSize?: '14px' | '16px' | '20px' | '24px' | '32px' | '40px'
@@ -34,12 +34,16 @@ export interface ListBlockData extends TextStyleData {
   items: string[]
 }
 
+/** Scene break, rendered as a centered "* * *" */
+export type DividerBlockData = Record<string, never>
+
 export type BlockDataMap = {
   paragraph: ParagraphBlockData
   heading: HeadingBlockData
   image: ImageBlockData
   quote: QuoteBlockData
   list: ListBlockData
+  divider: DividerBlockData
 }
 
 export type Block = {
@@ -56,6 +60,7 @@ const defaultBlockData: BlockDataMap = {
   image: { url: '', caption: '' },
   quote: { text: '', cite: '' },
   list: { items: [''] },
+  divider: {},
 }
 
 type BlockFor<Type extends BlockType> = Extract<Block, { type: Type }>

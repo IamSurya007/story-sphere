@@ -26,6 +26,7 @@ interface EditorState {
   setFocusCaretPosition: (pos: 'start' | 'end') => void
   addOrUpdateBlock: (type: BlockType, data?: Partial<BlockDataMap[BlockType]>) => void
   changeBlockType: (id: string, newType: BlockType) => void
+  insertSceneBreak: () => void
   addAIParagraph: (text: string) => void
   rewriteBlock: (id: string, text: string) => void
   expandBlock: (id: string) => void
@@ -204,6 +205,25 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       }
     }),
 
+  // Scene break after the active block, followed by a fresh paragraph to keep writing in
+  insertSceneBreak: () =>
+    set((state) => {
+      const divider = createBlock('divider')
+      const paragraph = createBlock('paragraph')
+      const index = state.activeBlockId
+        ? state.blocks.findIndex((b) => b.id === state.activeBlockId)
+        : -1
+      const updated = [...state.blocks]
+      const at = index === -1 ? updated.length : index + 1
+      updated.splice(at, 0, divider, paragraph)
+      return {
+        blocks: updated as Block[],
+        focusBlockId: paragraph.id,
+        activeBlockId: paragraph.id,
+        focusCaretPosition: 'start',
+      }
+    }),
+
   addAIParagraph: (text) => {
     if (!text?.trim()) return
     get().addBlock(createBlock('paragraph', { text }))
@@ -234,6 +254,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         get().updateBlock(id, { text } as Partial<BlockDataMap['quote']>),
       image: () => undefined,
       list: () => undefined,
+      divider: () => undefined,
     }
 
     map[target.type]?.()
@@ -295,6 +316,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         newData = { text, cite: '', ...styles }
       } else if (newType === 'image') {
         newData = { url: '', caption: '', widthPercent: 100 }
+      } else if (newType === 'divider') {
+        newData = {}
       }
 
       const newBlock = {

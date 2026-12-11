@@ -78,6 +78,8 @@ export const blocksToHTML = (blocks: Block[]): string => {
             .join('')
           return items ? `<ul${getTextStyle(block.data)}>${items}</ul>` : ''
         }
+        case 'divider':
+          return '<hr>'
         default:
           return ''
       }

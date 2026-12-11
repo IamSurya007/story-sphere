@@ -16,7 +16,10 @@ interface StoryContentProps {
 export function StoryContent({ html, className = '' }: StoryContentProps) {
   return (
     <>
-      <style>{`
+      <style
+        // Set as raw CSS so quotes aren't HTML-escaped (avoids a hydration mismatch)
+        dangerouslySetInnerHTML={{
+          __html: `
         .story-content {
           font-size: 1.125rem;
           line-height: 1.8;
@@ -117,7 +120,23 @@ export function StoryContent({ html, className = '' }: StoryContentProps) {
           font-style: italic;
         }
 
+        /* Scene break */
+        .story-content hr {
+          border: 0;
+          margin: 2em 0;
+          text-align: center;
+          height: auto;
+        }
+        .story-content hr::after {
+          content: '* * *';
+          letter-spacing: 0.75em;
+          color: #9ca3af;
+          font-size: 1.25rem;
+        }
+
         /* Inline formatting */
+        .story-content u { text-decoration: underline; text-underline-offset: 3px; }
+        .story-content s { text-decoration: line-through; }
         .story-content strong { font-weight: 700; }
         .story-content em { font-style: italic; }
         .story-content a {
@@ -126,7 +145,9 @@ export function StoryContent({ html, className = '' }: StoryContentProps) {
           text-underline-offset: 2px;
         }
         .story-content a:hover { color: #5b21b6; }
-      `}</style>
+      `,
+        }}
+      />
       <div
         className={`story-content ${className}`}
         dangerouslySetInnerHTML={{ __html: sanitizeStoryHtml(html) }}

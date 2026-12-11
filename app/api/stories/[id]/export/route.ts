@@ -43,6 +43,9 @@ function htmlToMarkdown(html: string): string {
     return `![${caption}](${src})\n\n`
   })
   
+  // Scene breaks
+  md = md.replace(/<hr\s*\/?>/gi, '\n* * *\n\n')
+
   // Replace paragraphs
   md = md.replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, (match, pContent) => {
     const clean = pContent.trim()
@@ -103,14 +106,20 @@ export async function GET(
       return new Response('Unauthorized', { status: 401 })
     }
 
+    // Readers may only export what is published; drafts stay with the author
+    const chapters = isOwner ? story.chapters : story.chapters.filter((c) => c.publishedAt)
+    if (!isOwner && chapters.length === 0) {
+      return new Response('Story not found', { status: 404 })
+    }
+
     // Build the Markdown file content
     let fileContent = `# ${story.title || 'Untitled Story'}\n\n`
     
-    if (story.chapters.length === 0) {
-      // Fallback if there are no chapters yet
+    if (chapters.length === 0) {
+      // Fallback for the owner if there are no chapters yet
       fileContent += htmlToMarkdown(story.content || '')
     } else {
-      story.chapters.forEach((chapter) => {
+      chapters.forEach((chapter) => {
         fileContent += `## ${chapter.title}\n\n`
         fileContent += htmlToMarkdown(chapter.content) + '\n\n'
       })
