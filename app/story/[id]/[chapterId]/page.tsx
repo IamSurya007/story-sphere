@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { ChevronLeft, ChevronRight, List } from 'lucide-react'
@@ -12,6 +13,49 @@ import { ChapterComments } from '@/components/reader/chapter-comments'
 import { AuthorNote } from '@/components/reader/author-note'
 import { ReaderFrame } from '@/components/reader/reader-frame'
 import { getSeriesBooks } from '@/lib/series'
+import { describe } from '@/lib/seo'
+
+export async function generateMetadata({
+  params,
+}: {
+  params: { id: string; chapterId: string }
+}): Promise<Metadata> {
+  const readable = await getReadableStory(params.id)
+  // notFound() here also makes the response a real 404 for hidden chapters
+  if (!readable) notFound()
+  const { story, chapters, author } = readable
+  const index = chapters.findIndex((c) => c.id === params.chapterId)
+  if (index === -1) notFound()
+
+  const chapter = await prisma.chapter.findUnique({
+    where: { id: params.chapterId },
+    select: { title: true, content: true, publishedAt: true },
+  })
+  if (!chapter) notFound()
+
+  const isPublic = story.visibility === 'PUBLIC' && isChapterLive(chapter)
+  const byline = author ? ` by ${author.name || `@${author.handle}`}` : ''
+  const label = `Chapter ${index + 1} of ${story.title}${byline}`
+  const description = isPublic ? describe(`${label}. ${describe(chapter.content, 140)}`, 200) : label
+  const title = `${chapter.title} · ${story.title}`
+  const image = { url: `/og/story/${story.id}`, width: 1200, height: 630, alt: story.title }
+
+  return {
+    title,
+    description,
+    alternates: { canonical: `/story/${story.id}/${params.chapterId}` },
+    robots: isPublic ? undefined : { index: false, follow: false },
+    openGraph: {
+      type: 'article',
+      title,
+      description,
+      url: `/story/${story.id}/${params.chapterId}`,
+      images: isPublic ? [image] : undefined,
+      publishedTime: isPublic && chapter.publishedAt ? chapter.publishedAt.toISOString() : undefined,
+    },
+    twitter: { card: 'summary_large_image', title, description, images: isPublic ? [image.url] : undefined },
+  }
+}
 
 export default async function ChapterReaderPage({
   params,

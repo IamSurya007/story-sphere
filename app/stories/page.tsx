@@ -6,6 +6,12 @@ import { StoryCard } from '@/components/story-card'
 import Link from 'next/link'
 import { GENRES, LANGUAGES, publicStoryWhere, publishedChapterWhere } from '@/lib/stories'
 
+export const metadata = {
+  title: 'Discover stories',
+  description: 'Browse serial fiction on StorySphere by genre, language and tag, and read it chapter by chapter.',
+  alternates: { canonical: '/stories' },
+}
+
 type SearchParams = { tag?: string; search?: string; genre?: string; lang?: string }
 
 export default async function PublicStoriesPage({ searchParams }: { searchParams: SearchParams }) {

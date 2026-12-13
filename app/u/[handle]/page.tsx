@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -6,6 +7,36 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/db'
 import { StoryCard } from '@/components/story-card'
 import { publicStoryWhere, publishedChapterWhere } from '@/lib/stories'
+import { describe } from '@/lib/seo'
+
+export async function generateMetadata({ params }: { params: { handle: string } }): Promise<Metadata> {
+  const handle = decodeURIComponent(params.handle).toLowerCase()
+  const author = await prisma.user.findUnique({
+    where: { handle },
+    select: {
+      name: true,
+      handle: true,
+      bio: true,
+      // Count only stories the author attributed, never anonymous ones
+      _count: { select: { stories: { where: { ...publicStoryWhere(), showAuthor: true } } } },
+    },
+  })
+  if (!author) notFound()
+  const name = author.name || `@${author.handle}`
+  const count = author._count.stories
+  const description = describe(
+    author.bio || `${name} writes on StorySphere${count ? ` · ${count} ${count === 1 ? 'story' : 'stories'}` : ''}.`,
+  )
+  return {
+    title: `${name} (@${author.handle})`,
+    description,
+    alternates: { canonical: `/u/${author.handle}` },
+    // Profiles with nothing public yet stay out of search
+    robots: count ? undefined : { index: false, follow: true },
+    openGraph: { type: 'profile', title: name, description, url: `/u/${author.handle}`, username: author.handle ?? undefined },
+    twitter: { card: 'summary', title: name, description },
+  }
+}
 
 export default async function AuthorProfilePage({ params }: { params: { handle: string } }) {
   const handle = decodeURIComponent(params.handle).toLowerCase()

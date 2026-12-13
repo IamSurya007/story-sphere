@@ -8,7 +8,7 @@ import { getLibrary } from '@/lib/reader'
 import { statusLabel } from '@/lib/stories'
 import { StoryCover } from '@/components/story-cover'
 
-export const metadata = { title: 'Library · StorySphere' }
+export const metadata = { title: 'Library', robots: { index: false } }
 
 export default async function LibraryPage() {
   const session = await getServerSession(authOptions)

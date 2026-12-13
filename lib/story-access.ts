@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/db'
@@ -8,8 +9,10 @@ import { isChapterLive } from '@/lib/stories'
  * the owner sees every chapter (drafts included), everyone else only
  * published chapters of PUBLIC stories. Returns null when the viewer
  * may not read the story at all.
+ *
+ * Cached per request, so a page and its generateMetadata share one lookup.
  */
-export async function getReadableStory(storyId: string) {
+export const getReadableStory = cache(async (storyId: string) => {
   const session = await getServerSession(authOptions)
 
   const story = await prisma.story.findUnique({
@@ -34,4 +37,4 @@ export async function getReadableStory(storyId: string) {
   const author = story.showAuthor ? story.user : null
 
   return { story, chapters, author, isOwner, viewerId: session?.user?.id ?? null }
-}
+})

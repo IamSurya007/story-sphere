@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -9,6 +10,46 @@ import { FollowButton } from '@/components/reader/follow-button'
 import { StoryCover } from '@/components/story-cover'
 import { getSeriesBooks } from '@/lib/series'
 import { chapterState, isChapterLive, languageLabel, ratingLabel, statusLabel } from '@/lib/stories'
+import { describe, siteUrl } from '@/lib/seo'
+
+export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+  const readable = await getReadableStory(params.id)
+  // notFound() here also makes the response a real 404 for hidden stories
+  if (!readable) notFound()
+  const { story, chapters, author } = readable
+  const live = chapters.filter((c) => isChapterLive(c))
+  const isPublic = story.visibility === 'PUBLIC' && live.length > 0
+
+  // Fall back to the opening of chapter 1, published text only
+  let blurb = story.synopsis
+  if (!blurb && live[0]) {
+    const first = await prisma.chapter.findUnique({ where: { id: live[0].id }, select: { content: true } })
+    blurb = first?.content ?? null
+  }
+  const byline = author ? `by ${author.name || `@${author.handle}`}` : 'shared anonymously'
+  const facts = [story.genre ? `A ${story.genre.toLowerCase()} serial` : 'A serial', byline, `${live.length} ${live.length === 1 ? 'chapter' : 'chapters'}`].join(' · ')
+  const description = blurb ? describe(`${describe(blurb, 120)} ${facts}.`, 200) : `${facts}.`
+  const image = { url: `/og/story/${story.id}`, width: 1200, height: 630, alt: story.title }
+
+  return {
+    title: story.title,
+    description,
+    alternates: { canonical: `/story/${story.id}` },
+    // Owners can preview private or unpublished stories; keep those out of search
+    robots: isPublic ? undefined : { index: false, follow: false },
+    authors: author ? [{ name: author.name || `@${author.handle}`, url: author.handle ? `/u/${author.handle}` : undefined }] : undefined,
+    openGraph: {
+      type: 'book',
+      title: story.title,
+      description,
+      url: `/story/${story.id}`,
+      images: isPublic ? [image] : undefined,
+      authors: author?.handle ? [`${siteUrl()}/u/${author.handle}`] : undefined,
+      tags: story.tags,
+    },
+    twitter: { card: 'summary_large_image', title: story.title, description, images: isPublic ? [image.url] : undefined },
+  }
+}
 
 export default async function StoryDetailPage({ params }: { params: { id: string } }) {
   const readable = await getReadableStory(params.id)
